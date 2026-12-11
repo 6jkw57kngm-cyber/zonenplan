@@ -2,200 +2,396 @@
 <html lang="de-CH">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#e8eaef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0a0c" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Zonenplan">
 <title>Zonenplan Löhningen</title>
+<script>
+(function(){try{var d=matchMedia('(prefers-color-scheme: dark)').matches;document.documentElement.dataset.theme=d?'dark':'light'}catch(e){}})();
+</script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <style>
-:root{--ink:#10131a;--acc:#c1121f;--blue:#0b4f8a;--bg:#fff}
-*{box-sizing:border-box}
-html,body{height:100%;margin:0;font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink)}
-header{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;padding:10px 16px;background:var(--ink);color:#fff}
-header h1{font-size:20px;margin:0;font-weight:700}
-header small{opacity:.75}
-#wrap{display:flex;height:calc(100% - 52px)}
-#map{flex:1}
-aside{width:340px;overflow:auto;padding:14px 16px;border-left:1px solid #ddd;background:var(--bg)}
-aside h2{font-size:15px;margin:16px 0 6px}
-aside h2:first-child{margin-top:0}
-details{border-top:1px solid #e3e3e3;padding:6px 0}
-summary{font-weight:700;cursor:pointer;padding:4px 0}
-label{display:block;margin:4px 0}
-input[type=range]{width:100%}
-#info,#infoP{width:100%;height:180px;border:1px solid #ddd;border-radius:4px}
-#legends img{max-width:100%;display:block;margin:2px 0 10px}
-#legends h3{font-size:13px;margin:8px 0 2px}
-.hint{font-size:13px;color:#555;margin:4px 0}
-#parcel{border:1px solid #ddd;border-left:4px solid var(--acc);border-radius:4px;padding:8px 10px;margin-bottom:10px}
-#parcel .num{font-size:20px;font-weight:700}
-#parcel a.btn{display:block;margin:6px 0;padding:10px 12px;background:var(--blue);color:#fff;text-decoration:none;border-radius:4px;font-size:14px}
-#parcel a.btn.sec{background:#fff;color:var(--blue);border:1px solid var(--blue)}
-.presets{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
-.presets button{font:inherit;font-size:14px;padding:8px 12px;border:1px solid var(--blue);background:#fff;color:var(--blue);border-radius:4px;cursor:pointer}
-.presets button:hover,.presets button:focus-visible{background:var(--blue);color:#fff}
-@media(max-width:760px){#wrap{flex-direction:column}aside{width:auto;height:50%;border-left:0;border-top:1px solid #ddd}}
+/* ── Liquid Glass tokens (light) ── */
+:root,html[data-theme=light]{
+ color-scheme:light;
+ --glass-tint-top:rgba(255,255,255,.06);--glass-tint-bottom:rgba(179,179,179,.06);
+ --glass-rim-top:rgba(255,255,255,.55);--glass-rim-hairline:rgba(255,255,255,.12);--glass-rim-bottom:rgba(255,255,255,.06);
+ --glass-border:rgba(30,33,45,.12);--glass-shadow:0 10px 30px rgba(30,33,45,.14);
+ --glass-menu-surface:#f6f7f9;--glass-menu-shadow:0 12px 32px rgba(20,22,30,.16),0 4px 10px rgba(20,22,30,.07);
+ --fg:#1c1f27;--fg2:rgba(28,31,39,.62);--sep:rgba(28,31,39,.1);
+ --accent:#0a66d6;--accent-fg:#fff;--red:#d1242f;
+ --fill:rgba(118,118,128,.12);--fill2:rgba(118,118,128,.2);
+}
+html[data-theme=dark]{
+ color-scheme:dark;
+ --glass-rim-top:rgba(255,255,255,.5);--glass-rim-hairline:rgba(255,255,255,.1);
+ --glass-border:rgba(255,255,255,.1);--glass-shadow:0 18px 40px rgba(0,0,0,.45);
+ --glass-menu-surface:#16161b;--glass-menu-shadow:0 16px 40px rgba(0,0,0,.55),0 4px 12px rgba(0,0,0,.35);
+ --fg:#f2f2f5;--fg2:rgba(242,242,245,.62);--sep:rgba(255,255,255,.1);
+ --accent:#3d95ff;--red:#ff5a5f;
+ --fill:rgba(118,118,128,.24);--fill2:rgba(118,118,128,.36);
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;background:#d9dde3;color:var(--fg);
+ font:17px/1.4 -apple-system,system-ui,"SF Pro Text","Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit}
+#map{position:fixed;inset:0}
+
+/* ── Glass tiers ── */
+.glass{border:1px solid var(--glass-border);
+ background:linear-gradient(180deg,var(--glass-tint-top),var(--glass-tint-bottom));
+ box-shadow:var(--glass-shadow),inset 0 1px 0 var(--glass-rim-top),inset 0 0 0 1px var(--glass-rim-hairline),inset 0 -1px 0 var(--glass-rim-bottom);
+ -webkit-backdrop-filter:blur(14px) saturate(160%);backdrop-filter:blur(14px) saturate(160%)}
+.glass-menu{background:color-mix(in srgb,var(--glass-menu-surface) 62%,transparent);border:1px solid var(--glass-border);
+ box-shadow:var(--glass-menu-shadow),inset 0 1px 0 var(--glass-rim-top);
+ -webkit-backdrop-filter:blur(24px) saturate(160%);backdrop-filter:blur(24px) saturate(160%)}
+@media (prefers-reduced-transparency:reduce){
+ .glass,.glass-menu{background:var(--glass-menu-surface);-webkit-backdrop-filter:none;backdrop-filter:none}
+}
+
+/* ── Top bar ── */
+#top{position:fixed;z-index:1000;left:0;right:0;top:0;pointer-events:none;
+ padding:calc(env(safe-area-inset-top) + 10px) calc(env(safe-area-inset-right) + 12px) 0 calc(env(safe-area-inset-left) + 12px);
+ display:flex;gap:10px;align-items:center}
+#title{pointer-events:auto;border-radius:9999px;padding:9px 16px;display:flex;flex-direction:column;line-height:1.15;min-width:0}
+#title b{font-size:17px;letter-spacing:-.01em;color:var(--fg)}
+#title span{font-size:12px;color:var(--fg2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#top .sp{flex:1}
+.round{pointer-events:auto;width:44px;height:44px;border-radius:9999px;display:grid;place-items:center;cursor:pointer;flex:none;color:var(--fg)}
+.round svg{width:22px;height:22px}
+.round:active,.btn:active,.seg button:active,.row:active{transform:scale(.96);transition:transform 90ms ease-out}
+
+/* ── Sheet ── */
+#sheet{position:fixed;z-index:1001;left:0;right:0;bottom:0;height:92dvh;
+ border-radius:22px 22px 0 0;display:flex;flex-direction:column;will-change:transform}
+#grab{flex:none;padding:8px 16px 6px;cursor:grab;touch-action:none}
+#grab .h{width:38px;height:5px;border-radius:3px;background:var(--fill2);margin:0 auto 10px}
+.seg{display:flex;background:var(--fill);border-radius:10px;padding:2px;gap:2px}
+.seg button{flex:1;min-height:36px;border:0;background:none;border-radius:8px;font-size:14px;font-weight:500;cursor:pointer;color:var(--fg)}
+.seg button[aria-selected=true]{background:var(--glass-menu-surface);box-shadow:0 1px 4px rgba(0,0,0,.14);font-weight:600}
+#body{flex:1;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;
+ padding:8px 16px calc(env(safe-area-inset-bottom) + 24px)}
+.pane[hidden]{display:none}
+h2{font-size:13px;font-weight:600;text-transform:none;letter-spacing:.01em;color:var(--fg2);margin:18px 4px 6px}
+h2:first-child{margin-top:6px}
+.hint{font-size:14px;color:var(--fg2);margin:6px 4px}
+.list{border-radius:12px;background:var(--fill);overflow:hidden}
+.row{display:flex;align-items:center;gap:12px;min-height:48px;padding:10px 14px;cursor:pointer;font-size:16px}
+.row+.row{border-top:.5px solid var(--sep)}
+.row span{flex:1}
+/* iOS-Schalter */
+.sw{appearance:none;-webkit-appearance:none;flex:none;width:51px;height:31px;border-radius:9999px;background:var(--fill2);position:relative;cursor:pointer;margin:0;transition:background .2s}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 3px 8px rgba(0,0,0,.15),0 1px 1px rgba(0,0,0,.16);transition:transform .25s cubic-bezier(.16,1,.3,1)}
+.sw:checked{background:#34c759}.sw:checked::after{transform:translateX(20px)}
+.sw:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 4px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;min-height:36px;padding:0 14px;border-radius:9999px;border:1px solid var(--glass-border);background:var(--fill);font-size:14px;font-weight:500;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--accent);color:var(--accent-fg);border-color:transparent}
+input[type=range]{width:100%;accent-color:var(--accent);height:32px}
+/* Parzelle */
+.pnum{font-size:28px;font-weight:700;letter-spacing:-.02em;line-height:1.1;margin:4px 4px 2px}
+.pmeta{font-size:14px;color:var(--fg2);margin:0 4px 12px;font-variant-numeric:tabular-nums}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:50px;border-radius:14px;border:0;
+ font-size:17px;font-weight:600;text-decoration:none;cursor:pointer;margin:8px 0;width:100%}
+.btn.pri{background:var(--accent);color:var(--accent-fg)}
+.btn.sec{background:var(--fill);color:var(--accent)}
+.btn svg{width:20px;height:20px}
+iframe{width:100%;height:220px;border:0;border-radius:12px;background:#fff}
+.leg img{max-width:100%;display:block;border-radius:8px;background:#fff;padding:6px;margin:4px 0 12px}
+.leg h3{font-size:15px;font-weight:600;margin:12px 4px 4px}
+.src{font-size:12px;color:var(--fg2);margin:18px 4px 0;line-height:1.45}
+
+/* Leaflet an Glas anpassen */
+.leaflet-control-attribution{font-size:10px!important;border-radius:8px 0 0 0;background:color-mix(in srgb,var(--glass-menu-surface) 70%,transparent)!important;color:var(--fg2)!important}
+.leaflet-control-attribution a{color:var(--fg2)!important}
+.leaflet-top.leaflet-right,.leaflet-top.leaflet-left{top:calc(env(safe-area-inset-top) + 64px)}
+.leaflet-top.leaflet-left .leaflet-control-attribution{border-radius:0 8px 8px 0;margin:0}
+
+/* Zoom-Knöpfe als Glas */
+.leaflet-bar{border:1px solid var(--glass-border)!important;border-radius:14px!important;overflow:hidden;box-shadow:var(--glass-menu-shadow)!important;background:color-mix(in srgb,var(--glass-menu-surface) 62%,transparent);-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px)}
+.leaflet-bar a{background:transparent!important;color:var(--fg)!important;width:40px!important;height:40px!important;line-height:40px!important;border-color:var(--sep)!important}
+/* ── Desktop: Sheet wird schwebende Seitenleiste ── */
+@media (min-width:900px){
+ #sheet{left:calc(env(safe-area-inset-left) + 12px);right:auto;top:76px;bottom:12px;width:380px;height:auto;border-radius:20px;transform:none!important}
+ #grab{cursor:default}#grab .h{display:none}
+ .leaflet-bottom.leaflet-right{right:0}
+}
 </style>
 </head>
 <body>
-<header><h1>Zonenplan Löhningen</h1><small>Zonen · Parzellen · Innenentwicklung · Erschliessung &amp; Mobilität – live aus geodienste.ch und geo.admin.ch</small></header>
-<div id="wrap">
-<div id="map"></div>
-<aside>
-<h2>Themen</h2>
-<div class="presets">
- <button data-p="zonen">Zonenplan</button>
- <button data-p="innen">Innenentwicklung</button>
- <button data-p="mob">Erschliessung &amp; Mobilität</button>
+<div id="map" role="application" aria-label="Karte Löhningen"></div>
+
+<div id="top">
+ <div id="title" class="glass-menu"><b>Zonenplan Löhningen</b><span>Zonen · Parzellen · Entwicklung · Mobilität</span></div>
+ <div class="sp"></div>
+ <button class="round glass-menu" id="locate" aria-label="Mein Standort">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2" fill="currentColor"/></svg>
+ </button>
+ <button class="round glass-menu" id="home" aria-label="Auf Löhningen zentrieren">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg>
+ </button>
 </div>
-<div id="layers"></div>
-<h2>Transparenz Themenebenen</h2>
-<input type="range" id="op" min="0" max="100" value="70">
-<h2>Info zur angeklickten Stelle</h2>
-<div id="parcel"><p class="hint">Parzelle in der Karte anklicken: Hier erscheinen Nummer, E-GRID und Direktlinks.</p></div>
-<p class="hint"><b>Parzelle</b></p>
-<iframe id="infoP" title="Parzelleninfo"></iframe>
-<p class="hint"><b>Zone / Festlegungen</b></p>
-<iframe id="info" title="Zoneninfo"></iframe>
-<p class="hint">Details zu Bundesebenen (Hektarwerte, Gebäude, ÖV): <a id="galink" href="#" target="_blank" rel="noopener">aktive Ebenen auf map.geo.admin.ch öffnen</a></p>
-<h2>Legenden</h2>
-<div id="legends"></div>
-<p class="hint">Darstellung ohne Rechtsverbindlichkeit. Massgebend ist der genehmigte Zonenplan der Gemeinde. Quellen: Kanton Schaffhausen via geodienste.ch; BFS, ARE, BAV, ASTRA, BAK, BAFU, swisstopo via geo.admin.ch.</p>
-</aside>
-</div>
+
+<section id="sheet" class="glass-menu" aria-label="Kartenbedienung">
+ <div id="grab">
+  <div class="h"></div>
+  <div class="seg" role="tablist">
+   <button role="tab" data-t="parzelle" aria-selected="true">Parzelle</button>
+   <button role="tab" data-t="ebenen" aria-selected="false">Ebenen</button>
+   <button role="tab" data-t="legende" aria-selected="false">Legende</button>
+  </div>
+ </div>
+ <div id="body">
+  <div class="pane" id="p_parzelle">
+   <div id="parcel"><p class="hint">Tippe in der Karte auf eine Parzelle. Hier erscheinen Nummer, E-GRID und der ÖREB-Auszug.</p></div>
+   <div id="zone" hidden><h2>Zone und Festlegungen</h2>
+   <iframe id="info" title="Zoneninfo"></iframe></div>
+  </div>
+
+  <div class="pane" id="p_ebenen" hidden>
+   <h2>Themen</h2>
+   <div class="chips" id="presets">
+    <button class="chip" data-p="zonen" aria-pressed="true">Zonenplan</button>
+    <button class="chip" data-p="innen" aria-pressed="false">Innenentwicklung</button>
+    <button class="chip" data-p="mob" aria-pressed="false">Erschliessung &amp; Mobilität</button>
+   </div>
+   <h2>Hintergrund</h2>
+   <div class="seg" id="bases">
+    <button data-b="grau" aria-selected="true">Karte grau</button>
+    <button data-b="farbe" aria-selected="false">Karte farbig</button>
+    <button data-b="luft" aria-selected="false">Luftbild</button>
+   </div>
+   <div id="layers"></div>
+   <h2>Transparenz Themenebenen</h2>
+   <input type="range" id="op" min="0" max="100" value="70" aria-label="Transparenz">
+   <p class="hint"><a id="galink" href="#" target="_blank" rel="noopener" style="color:var(--accent)">Aktive Bundesebenen auf map.geo.admin.ch öffnen</a></p>
+  </div>
+
+  <div class="pane leg" id="p_legende" hidden>
+   <div id="legends"></div>
+  </div>
+
+  <p class="src">Ohne Rechtsverbindlichkeit. Massgebend ist der genehmigte Zonenplan der Gemeinde bzw. der amtliche ÖREB-Auszug. Quellen: Kanton Schaffhausen via geodienste.ch; BFS, ARE, BAV, ASTRA, BAK, BAFU, swisstopo via geo.admin.ch.</p>
+ </div>
+</section>
+
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
 {
 const NPL='https://geodienste.ch/db/npl_nutzungsplanung_v1_2_0/deu';
 const AV='https://geodienste.ch/db/av_0/deu';
 const GA='https://wms.geo.admin.ch/';
-const map=L.map('map').setView([47.7015,8.5860],15);
-const swt=id=>L.tileLayer('https://wmts.geo.admin.ch/1.0.0/'+id+'/default/current/3857/{z}/{x}/{y}.jpeg',{maxZoom:20,maxNativeZoom:19,attribution:'© swisstopo'});
-const bases={'Landeskarte grau':swt('ch.swisstopo.pixelkarte-grau'),'Landeskarte farbig':swt('ch.swisstopo.pixelkarte-farbe'),'Luftbild (SWISSIMAGE)':swt('ch.swisstopo.swissimage')};
-bases['Landeskarte grau'].addTo(map);
-L.control.layers(bases,null,{collapsed:true}).addTo(map);
-L.control.scale({imperial:false}).addTo(map);
+const HOME=[47.7015,8.5860];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
-// [id, Gruppe, Titel, Dienst, Layer, standardmässig an, Legende?]
+const map=L.map('map',{zoomControl:matchMedia('(min-width:900px)').matches,attributionControl:true}).setView(HOME,15);
+if(map.zoomControl)map.zoomControl.setPosition('topright');
+map.attributionControl.setPrefix(false);
+if(!matchMedia('(min-width:900px)').matches)map.attributionControl.setPosition('topleft');
+const swt=id=>L.tileLayer('https://wmts.geo.admin.ch/1.0.0/'+id+'/default/current/3857/{z}/{x}/{y}.jpeg',{maxZoom:20,maxNativeZoom:19,attribution:'© swisstopo'});
+const BASES={grau:swt('ch.swisstopo.pixelkarte-grau'),farbe:swt('ch.swisstopo.pixelkarte-farbe'),luft:swt('ch.swisstopo.swissimage')};
+let base=BASES.grau.addTo(map);
+
+// [id, Gruppe, Titel, Dienst, Layer, an, Legende]
 const CAT=[
  ['grund','Nutzungsplanung & Parzellen','Grundnutzung (Zonen)',NPL,'grundnutzung',1,1],
  ['ueb','Nutzungsplanung & Parzellen','Überlagernde Festlegungen (Flächen)',NPL,'ueberlagernde_nutzungsplaninhalte_flaechenbezogene_festlegungen',1,0],
  ['lin','Nutzungsplanung & Parzellen','Überlagernde Festlegungen (Linien)',NPL,'ueberlagernde_nutzungsplaninhalte_linienbezogene_festlegungen',0,0],
  ['pkt','Nutzungsplanung & Parzellen','Überlagernde Festlegungen (Punkte)',NPL,'ueberlagernde_nutzungsplaninhalte_punktbezogene_festlegungen',0,0],
- ['lie','Nutzungsplanung & Parzellen','Parzellen (Liegenschaften, Nummern)',AV,'Liegenschaften',1,0],
+ ['lie','Nutzungsplanung & Parzellen','Parzellen mit Nummern',AV,'Liegenschaften',1,0],
  ['bb','Nutzungsplanung & Parzellen','Gebäude / Bodenbedeckung',AV,'Bodenbedeckung',0,0],
  ['adr','Nutzungsplanung & Parzellen','Gebäudeadressen',AV,'Gebaeudeadressen',0,0],
  ['gem','Nutzungsplanung & Parzellen','Gemeindegrenzen',GA,'ch.swisstopo.swissboundaries3d-gemeinde-flaeche.fill',1,0],
-
- ['bz','Innenentwicklung','Bauzonen Schweiz (harmonisiert, ARE)',GA,'ch.are.bauzonen',0,1],
- ['ew','Innenentwicklung','Einwohner pro Hektare (STATPOP)',GA,'ch.bfs.volkszaehlung-bevoelkerungsstatistik_einwohner',0,1],
- ['bes','Innenentwicklung','Beschäftigte (VZÄ) pro Hektare (STATENT)',GA,'ch.bfs.betriebszaehlungen-beschaeftigte_vollzeitaequivalente',0,1],
+ ['bz','Innenentwicklung','Bauzonen Schweiz (ARE)',GA,'ch.are.bauzonen',0,1],
+ ['ew','Innenentwicklung','Einwohner pro Hektare',GA,'ch.bfs.volkszaehlung-bevoelkerungsstatistik_einwohner',0,1],
+ ['bes','Innenentwicklung','Beschäftigte (VZÄ) pro Hektare',GA,'ch.bfs.betriebszaehlungen-beschaeftigte_vollzeitaequivalente',0,1],
  ['geb','Innenentwicklung','Gebäude pro Hektare',GA,'ch.bfs.volkszaehlung-gebaeudestatistik_gebaeude',0,1],
  ['whg','Innenentwicklung','Wohnungen pro Hektare',GA,'ch.bfs.volkszaehlung-gebaeudestatistik_wohnungen',0,1],
- ['gst','Innenentwicklung','GWR Gebäudestatus (projektiert, im Bau, bestehend)',GA,'ch.bfs.gebaeude_wohnungs_register',0,1],
-
+ ['gst','Innenentwicklung','GWR Gebäudestatus',GA,'ch.bfs.gebaeude_wohnungs_register',0,1],
  ['oev','Erschliessung & Mobilität','ÖV-Güteklassen (ARE)',GA,'ch.are.gueteklassen_oev',0,1],
- ['hst','Erschliessung & Mobilität','ÖV-Haltestellen (BAV)',GA,'ch.bav.haltestellen-oev',0,1],
- ['str','Erschliessung & Mobilität','Verkehrsbelastung Strasse heute (ARE)',GA,'ch.are.belastung-personenverkehr-strasse',0,1],
- ['str50','Erschliessung & Mobilität','Verkehrsbelastung Strasse 2050 (ARE)',GA,'ch.are.belastung-personenverkehr-strasse_zukunft',0,1],
- ['velo','Erschliessung & Mobilität','Veloland Schweiz (Routen)',GA,'ch.astra.veloland',0,1],
-
+ ['hst','Erschliessung & Mobilität','ÖV-Haltestellen',GA,'ch.bav.haltestellen-oev',0,1],
+ ['str','Erschliessung & Mobilität','Verkehrsbelastung Strasse heute',GA,'ch.are.belastung-personenverkehr-strasse',0,1],
+ ['str50','Erschliessung & Mobilität','Verkehrsbelastung Strasse 2050',GA,'ch.are.belastung-personenverkehr-strasse_zukunft',0,1],
+ ['velo','Erschliessung & Mobilität','Velorouten (Veloland)',GA,'ch.astra.veloland',0,1],
  ['isos','Ortsbild & Energie','ISOS – Ortsbildaufnahme',GA,'ch.bak.bundesinventar-schuetzenswerte-ortsbilder',0,1],
  ['isosf','Ortsbild & Energie','ISOS – Fotostandorte',GA,'ch.bak.bundesinventar-schuetzenswerte-ortsbilder_fotos',0,0],
  ['heiz','Ortsbild & Energie','GWR – Energiequelle Heizung',GA,'ch.bfs.gebaeude_wohnungs_register_waermequelle_heizung',0,1],
- ['co2','Ortsbild & Energie','CO₂-Ausstoss Gebäude (BAFU)',GA,'ch.bafu.klima-co2_ausstoss_gebaeude',0,1]
+ ['co2','Ortsbild & Energie','CO₂-Ausstoss Gebäude',GA,'ch.bafu.klima-co2_ausstoss_gebaeude',0,1]
 ];
-const PRESETS={
- zonen:['grund','ueb','lie','gem'],
- innen:['grund','lie','gem','ew','gst'],
- mob:['grund','gem','oev','hst','str']
-};
-const attr=u=>u===GA?'© Bund / geo.admin.ch':'Kanton SH / geodienste.ch';
+const PRESETS={zonen:['grund','ueb','lie','gem'],innen:['grund','lie','gem','ew','gst'],mob:['grund','gem','oev','hst','str']};
+const FIXED=['gem','lie','adr','hst','isosf'];
 const lyr={};
 CAT.forEach(([id,,,url,name])=>{
- const fixed=(id==='gem'||id==='lie'||id==='adr'||id==='hst'||id==='isosf');
- lyr[id]=L.tileLayer.wms(url,{layers:name,format:'image/png',transparent:true,version:'1.3.0',opacity:fixed?1:.7,maxZoom:20,attribution:attr(url)});
- lyr[id].fixed=fixed;
+ lyr[id]=L.tileLayer.wms(url,{layers:name,format:'image/png',transparent:true,version:'1.3.0',opacity:FIXED.includes(id)?1:.7,maxZoom:20,
+  attribution:url===GA?'© Bund / geo.admin.ch':'Kanton SH / geodienste.ch'});
 });
 
-// Seitenleiste aufbauen
+// Ebenenliste als iOS-Listen mit Schaltern
 const groups=[...new Set(CAT.map(c=>c[1]))];
-document.getElementById('layers').innerHTML=groups.map((g,i)=>
- '<details'+(i===0?' open':'')+' data-g="'+g+'"><summary>'+g+'</summary>'+
- CAT.filter(c=>c[1]===g).map(c=>'<label><input type="checkbox" id="c_'+c[0]+'"'+(c[5]?' checked':'')+'> '+c[2]+'</label>').join('')+
- '</details>').join('');
+$('layers').innerHTML=groups.map(g=>'<h2>'+g+'</h2><div class="list">'+
+ CAT.filter(c=>c[1]===g).map(c=>'<label class="row"><span>'+c[2]+'</span><input type="checkbox" class="sw" id="c_'+c[0]+'"'+(c[5]?' checked':'')+'></label>').join('')+'</div>').join('');
 
-const legendUrl=(url,name)=>url===GA
- ?'https://api3.geo.admin.ch/static/images/legends/'+name+'_de.png'
+const legendUrl=(url,name)=>url===GA?'https://api3.geo.admin.ch/static/images/legends/'+name+'_de.png'
  :url+'?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetLegendGraphic&FORMAT=image/png&SLD_VERSION=1.1.0&LAYER='+name;
 const legendAlt=name=>GA+'?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetLegendGraphic&FORMAT=image/png&SLD_VERSION=1.1.0&LANG=de&LAYER='+name;
-
-const on=id=>document.getElementById('c_'+id).checked;
+const on=id=>$('c_'+id).checked;
 const sync=()=>{
  CAT.forEach(([id])=>on(id)?lyr[id].addTo(map):map.removeLayer(lyr[id]));
  const act=CAT.filter(c=>on(c[0])&&c[6]);
- document.getElementById('legends').innerHTML=act.length?act.map(c=>
-  '<h3>'+c[2]+'</h3><img alt="Legende '+c[2]+'" src="'+legendUrl(c[3],c[4])+'"'+
+ $('legends').innerHTML=act.length?act.map(c=>'<h3>'+c[2]+'</h3><img alt="Legende '+c[2]+'" loading="lazy" src="'+legendUrl(c[3],c[4])+'"'+
   (c[3]===GA?' onerror="this.onerror=null;this.src=\''+legendAlt(c[4])+'\'"':'')+'>').join(''):'<p class="hint">Keine Ebene mit Legende aktiv.</p>';
  const ga=CAT.filter(c=>on(c[0])&&c[3]===GA&&c[0]!=='gem').map(c=>c[4]);
- document.getElementById('galink').href='https://map.geo.admin.ch/?lang=de&swisssearch=L%C3%B6hningen'+(ga.length?'&layers='+ga.join(','):'');
+ $('galink').href='https://map.geo.admin.ch/?lang=de&swisssearch=L%C3%B6hningen'+(ga.length?'&layers='+ga.join(','):'');
 };
-document.getElementById('layers').addEventListener('change',sync);
+$('layers').addEventListener('change',()=>{document.querySelectorAll('#presets .chip').forEach(b=>b.setAttribute('aria-pressed','false'));sync()});
 sync();
 
-document.querySelectorAll('.presets button').forEach(b=>b.addEventListener('click',()=>{
+document.querySelectorAll('#presets .chip').forEach(b=>b.addEventListener('click',()=>{
  const set=PRESETS[b.dataset.p];
- CAT.forEach(([id])=>{document.getElementById('c_'+id).checked=set.includes(id)});
- const grp={zonen:'Nutzungsplanung & Parzellen',innen:'Innenentwicklung',mob:'Erschliessung & Mobilität'}[b.dataset.p];
- document.querySelectorAll('#layers details').forEach(d=>d.open=(d.dataset.g===grp||d.dataset.g==='Nutzungsplanung & Parzellen'));
- if(b.dataset.p==='mob')map.setZoom(14);else map.setZoom(15);
+ CAT.forEach(([id])=>{$('c_'+id).checked=set.includes(id)});
+ document.querySelectorAll('#presets .chip').forEach(x=>x.setAttribute('aria-pressed',x===b?'true':'false'));
+ map.setZoom(b.dataset.p==='mob'?14:15);
  sync();
 }));
+document.querySelectorAll('#bases button').forEach(b=>b.addEventListener('click',()=>{
+ map.removeLayer(base);base=BASES[b.dataset.b].addTo(map);base.bringToBack();
+ document.querySelectorAll('#bases button').forEach(x=>x.setAttribute('aria-selected',x===b?'true':'false'));
+}));
+$('op').addEventListener('input',e=>CAT.forEach(([id])=>{if(!FIXED.includes(id))lyr[id].setOpacity(e.target.value/100)}));
 
-document.getElementById('op').addEventListener('input',e=>CAT.forEach(([id])=>{if(!lyr[id].fixed)lyr[id].setOpacity(e.target.value/100)}));
+// Tabs
+const tab=t=>{
+ document.querySelectorAll('#grab .seg button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t?'true':'false'));
+ document.querySelectorAll('.pane').forEach(p=>p.hidden=p.id!=='p_'+t);
+};
+document.querySelectorAll('#grab .seg button').forEach(b=>b.addEventListener('click',()=>{tab(b.dataset.t);if(sheetAt===0)toDetent(1)}));
 
+// ── Bottom Sheet mit Federphysik (Apple: Drawer damping 0.8, response 0.3) ──
+const sheet=$('sheet'),desk=matchMedia('(min-width:900px)');
+let H=0,DET=[],y=0,v=0,raf=0,sheetAt=0;
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const layout=()=>{
+ H=sheet.offsetHeight;const vh=innerHeight;
+ // Detents als translateY: eingeklappt (Kopf sichtbar), halb, voll
+ DET=[H-118,H-vh*.5,0].map(n=>Math.max(0,n));
+};
+const set=n=>{y=n;sheet.style.transform='translate3d(0,'+n+'px,0)'};
+const spring=(target,vel=0,damping=.8,response=.3)=>{
+ cancelAnimationFrame(raf);
+ if(reduce||desk.matches){set(target);return}
+ const k=Math.pow(2*Math.PI/response,2),c=4*Math.PI*damping/response;
+ v=vel;let last=performance.now();
+ const step=t=>{
+  const dt=Math.min(.032,(t-last)/1000);last=t;
+  const a=-k*(y-target)-c*v;v+=a*dt;set(y+v*dt);
+  if(Math.abs(v)<5&&Math.abs(y-target)<.5){set(target);v=0;return}
+  raf=requestAnimationFrame(step);
+ };
+ raf=requestAnimationFrame(step);
+};
+const toDetent=(i,vel=0)=>{sheetAt=i;spring(DET[i],vel)};
+const rubber=(o,d,c=.55)=>(o*d*c)/(d+c*Math.abs(o));
+const project=(vel,d=.998)=>(vel/1000)*d/(1-d);
+
+let drag=null;
+const down=e=>{
+ if(desk.matches||e.target.closest('.seg button'))return;
+ cancelAnimationFrame(raf);
+ drag={id:e.pointerId,start:e.clientY,y0:y,hist:[[e.clientY,performance.now()]],moved:false};
+ $('grab').setPointerCapture(e.pointerId);
+};
+const move=e=>{
+ if(!drag||e.pointerId!==drag.id)return;
+ const dy=e.clientY-drag.start;
+ if(!drag.moved&&Math.abs(dy)<6)return;drag.moved=true;
+ let n=drag.y0+dy;const max=DET[0];
+ if(n<0)n=-rubber(-n,H);else if(n>max)n=max+rubber(n-max,H);
+ set(n);
+ drag.hist.push([e.clientY,performance.now()]);if(drag.hist.length>6)drag.hist.shift();
+};
+const up=e=>{
+ if(!drag||e.pointerId!==drag.id)return;
+ const h=drag.hist,a=h[0],b=h[h.length-1],dt=(b[1]-a[1])/1000;
+ const vel=dt>0?(b[0]-a[0])/dt:0;const moved=drag.moved;drag=null;
+ if(!moved){toDetent(sheetAt===0?1:sheetAt);return}
+ const proj=y+project(vel);
+ let best=0;DET.forEach((d,i)=>{if(Math.abs(d-proj)<Math.abs(DET[best]-proj))best=i});
+ toDetent(best,vel);
+};
+$('grab').addEventListener('pointerdown',down);
+$('grab').addEventListener('pointermove',move);
+$('grab').addEventListener('pointerup',up);
+$('grab').addEventListener('pointercancel',up);
+const relayout=()=>{layout();if(desk.matches){sheet.style.transform='';return}set(DET[sheetAt])};
+addEventListener('resize',relayout);
+desk.addEventListener('change',()=>location.reload());
+layout();set(DET[0]);
+
+// ── Standort / Zentrieren ──
+let me=null;
+$('home').addEventListener('click',()=>map.flyTo(HOME,15,{duration:.6}));
+$('locate').addEventListener('click',()=>{
+ if(!navigator.geolocation)return;
+ navigator.geolocation.getCurrentPosition(p=>{
+  const ll=[p.coords.latitude,p.coords.longitude];
+  if(me)map.removeLayer(me);
+  me=L.circleMarker(ll,{radius:8,color:'#fff',weight:3,fillColor:'#0a84ff',fillOpacity:1}).addTo(map);
+  map.flyTo(ll,17,{duration:.6});
+ },()=>{},{enableHighAccuracy:true,timeout:10000});
+});
+
+// ── Klick in die Karte: Parzelle + Zone ──
+const toLV95=(lat,lng)=>{
+ const p=(lat*3600-169028.66)/10000,l=(lng*3600-26782.5)/10000;
+ return [Math.round(2600072.37+211455.93*l-10938.51*l*p-.36*l*p*p-44.54*l*l*l),
+  Math.round(1200147.07+308807.95*p+3745.25*l*l+76.63*p*p-194.56*l*l*p+119.79*p*p*p)];
+};
+const ICON={
+ doc:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg>',
+ map:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg>',
+ copy:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>'
+};
 let mk=null;
 map.on('click',e=>{
- const s=map.getSize(),b=map.getBounds(),sw=map.options.crs.project(b.getSouthWest()),ne=map.options.crs.project(b.getNorthEast()),p=map.latLngToContainerPoint(e.latlng).round();
+ const s=map.getSize(),bd=map.getBounds(),sw=map.options.crs.project(bd.getSouthWest()),ne=map.options.crs.project(bd.getNorthEast()),p=map.latLngToContainerPoint(e.latlng).round();
  const nplAct=CAT.filter(c=>c[3]===NPL&&on(c[0])).map(c=>c[4]).join(',')||'grundnutzung';
  const q=new URLSearchParams({SERVICE:'WMS',VERSION:'1.3.0',REQUEST:'GetFeatureInfo',LAYERS:nplAct,QUERY_LAYERS:nplAct,CRS:'EPSG:3857',BBOX:[sw.x,sw.y,ne.x,ne.y].join(','),WIDTH:s.x,HEIGHT:s.y,I:p.x,J:p.y,INFO_FORMAT:'text/html',FEATURE_COUNT:10});
- document.getElementById('info').src=NPL+'?'+q.toString();
- q.set('LAYERS','RESF,OSNR');q.set('QUERY_LAYERS','RESF,OSNR');
- document.getElementById('infoP').src=AV+'?'+q.toString();
+ $('info').src=NPL+'?'+q.toString();$('zone').hidden=false;
  if(mk)map.removeLayer(mk);
- mk=L.circleMarker(e.latlng,{radius:6,color:'#c1121f',weight:2,fillOpacity:.3}).addTo(map);
+ mk=L.circleMarker(e.latlng,{radius:7,color:'#fff',weight:3,fillColor:'#d1242f',fillOpacity:1}).addTo(map);
+ tab('parzelle');if(!desk.matches&&sheetAt===0)toDetent(1);
  parcelLinks(e.latlng);
 });
 
-// WGS84 -> LV95 (Näherungsformel swisstopo, Genauigkeit ~1 m)
-const toLV95=(lat,lng)=>{
- const p=(lat*3600-169028.66)/10000,l=(lng*3600-26782.5)/10000;
- const E=2600072.37+211455.93*l-10938.51*l*p-0.36*l*p*p-44.54*l*l*l;
- const N=1200147.07+308807.95*p+3745.25*l*l+76.63*p*p-194.56*l*l*p+119.79*p*p*p;
- return [Math.round(E),Math.round(N)];
-};
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const box=document.getElementById('parcel');
+const box=$('parcel');
 async function parcelLinks(ll){
  const [E,N]=toLV95(ll.lat,ll.lng);
  const gaMap='https://map.geo.admin.ch/?lang=de&center='+E+','+N+'&z=12&layers=ch.kantone.cadastralwebmap-farbe';
  box.innerHTML='<p class="hint">Parzelle wird gesucht …</p>';
  const q=new URLSearchParams({geometryType:'esriGeometryPoint',geometry:E+','+N,sr:'2056',layers:'all:ch.kantone.cadastralwebmap-farbe',tolerance:'0',mapExtent:(E-50)+','+(N-50)+','+(E+50)+','+(N+50),imageDisplay:'100,100,96',returnGeometry:'false',lang:'de'});
+ const fallback=msg=>{box.innerHTML='<p class="hint">'+msg+'</p><a class="btn sec" target="_blank" rel="noopener" href="'+gaMap+'">'+ICON.map+'Stelle auf map.geo.admin.ch</a>'};
  try{
   const r=await fetch('https://api3.geo.admin.ch/rest/services/api/MapServer/identify?'+q);
   const j=await r.json();
-  const a=(j.results||[]).map(x=>x.attributes||x.properties||{}).find(x=>x.egris_egrid)||(j.results&&j.results[0]&&(j.results[0].attributes||j.results[0].properties));
-  if(!a){box.innerHTML='<p class="hint">Keine Parzelle an dieser Stelle gefunden.</p><a class="btn sec" target="_blank" rel="noopener" href="'+gaMap+'">Stelle auf map.geo.admin.ch öffnen</a>';return;}
+  const res=(j.results||[]).map(x=>x.attributes||x.properties||{});
+  const a=res.find(x=>x.egris_egrid)||res[0];
+  if(!a){fallback('Keine Parzelle an dieser Stelle gefunden.');return}
   const eg=a.egris_egrid||'';
-  box.innerHTML='<div class="num">Parzelle '+esc(a.number)+'</div>'+
-   '<div class="hint">E-GRID '+esc(eg)+(a.identnd?' · '+esc(a.identnd):'')+'</div>'+
-   (eg?'<a class="btn" target="_blank" rel="noopener" href="https://oereb.geo.sh.ch/extract/pdf/?EGRID='+encodeURIComponent(eg)+'">ÖREB-Auszug (PDF)</a>':'')+
-   (a.geoportal_url?'<a class="btn sec" target="_blank" rel="noopener" href="'+esc(a.geoportal_url)+'">Im Geoportal Schaffhausen öffnen</a>':'<a class="btn sec" target="_blank" rel="noopener" href="https://map.geo.sh.ch/">Geoportal Schaffhausen öffnen</a>')+
-   '<a class="btn sec" target="_blank" rel="noopener" href="'+gaMap+'">Auf map.geo.admin.ch öffnen</a>'+
-   (eg?'<button class="btn sec" id="cpy" style="width:100%;font:inherit;font-size:14px;padding:10px;cursor:pointer;border:1px solid var(--blue);color:var(--blue);background:#fff;border-radius:4px">E-GRID kopieren</button>':'');
-  const c=document.getElementById('cpy');
-  if(c)c.onclick=()=>navigator.clipboard.writeText(eg).then(()=>c.textContent='Kopiert ✓').catch(()=>c.textContent=eg);
- }catch(err){
-  box.innerHTML='<p class="hint">Parzellenabfrage nicht möglich.</p><a class="btn sec" target="_blank" rel="noopener" href="'+gaMap+'">Stelle auf map.geo.admin.ch öffnen</a>';
- }
+  box.innerHTML='<div class="pnum">Parzelle '+esc(a.number)+'</div>'+
+   '<div class="pmeta">E-GRID '+esc(eg)+(a.identnd?' · '+esc(a.identnd):'')+'</div>'+
+   (eg?'<a class="btn pri" target="_blank" rel="noopener" href="https://oereb.geo.sh.ch/extract/pdf/?EGRID='+encodeURIComponent(eg)+'">'+ICON.doc+'ÖREB-Auszug (PDF)</a>':'')+
+   '<a class="btn sec" target="_blank" rel="noopener" href="'+esc(a.geoportal_url||'https://map.geo.sh.ch/')+'">'+ICON.map+'Geoportal Schaffhausen</a>'+
+   '<a class="btn sec" target="_blank" rel="noopener" href="'+gaMap+'">'+ICON.map+'map.geo.admin.ch</a>'+
+   (eg?'<button class="btn sec" id="cpy">'+ICON.copy+'<span>E-GRID kopieren</span></button>':'');
+  const c=$('cpy');
+  if(c)c.onclick=()=>navigator.clipboard.writeText(eg).then(()=>{c.lastChild.textContent='Kopiert';if(navigator.vibrate)navigator.vibrate(10)}).catch(()=>{c.lastChild.textContent=eg});
+ }catch(err){fallback('Parzellenabfrage nicht möglich.')}
 }
 }
 </script>
