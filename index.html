@@ -69,6 +69,7 @@ a{color:var(--accent)}
 #q::placeholder{color:var(--fg2)}
 #qx{border:0;background:var(--fill2);width:20px;height:20px;border-radius:50%;display:none;place-items:center;cursor:pointer;padding:0;font-size:12px;line-height:1}
 #stitle{font-size:22px;font-weight:700;letter-spacing:-.02em;margin:2px 4px 0}
+#body.lock{overflow:hidden;touch-action:none}
 #body{flex:1;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
  padding:4px 16px calc(env(safe-area-inset-bottom) + 110px)}
 .pane[hidden]{display:none}
@@ -286,28 +287,34 @@ const spring=(target,vel=0,damping=.8,response=.3)=>{
   if(Math.abs(v)<5&&Math.abs(y-target)<.5){set(target);v=0;return}raf=requestAnimationFrame(step)};
  raf=requestAnimationFrame(step);
 };
-const to=(i,vel=0)=>{at=i;spring(DET[i],vel)};
+const to=(i,vel=0)=>{at=i;spring(DET[i],vel);lockBody()};
 const rubber=(o,d,c=.55)=>(o*d*c)/(d+c*Math.abs(o));
 const project=(vel,d=.998)=>(vel/1000)*d/(1-d);
 let drag=null;
-$('grab').addEventListener('pointerdown',e=>{
- if(desk.matches||e.target.closest('input,button'))return;
- cancelAnimationFrame(raf);drag={id:e.pointerId,s:e.clientY,y0:y,h:[[e.clientY,performance.now()]],m:false};
- $('grab').setPointerCapture(e.pointerId);
-});
-$('grab').addEventListener('pointermove',e=>{
+// Ziehen am Griff jederzeit; auf dem Inhalt, solange das Menü nicht ganz offen ist (wie Apple Karten)
+const dstart=(e,src)=>{
+ if(desk.matches||drag)return;
+ if(src==='grab'&&e.target.closest('input,button'))return;
+ if(src==='body'&&(at===2||e.target.closest('input[type=range],.seg')))return;
+ cancelAnimationFrame(raf);drag={id:e.pointerId,el:e.currentTarget,src,s:e.clientY,y0:y,h:[[e.clientY,performance.now()]],m:false};
+};
+const dmove=e=>{
  if(!drag||e.pointerId!==drag.id)return;const dy=e.clientY-drag.s;
- if(!drag.m&&Math.abs(dy)<6)return;drag.m=true;
+ if(!drag.m){if(Math.abs(dy)<8)return;drag.m=true;try{drag.el.setPointerCapture(e.pointerId)}catch(_){}}
  let n=drag.y0+dy;if(n<0)n=-rubber(-n,H);else if(n>DET[0])n=DET[0]+rubber(n-DET[0],H);set(n);
  drag.h.push([e.clientY,performance.now()]);if(drag.h.length>6)drag.h.shift();
-});
-const gup=e=>{
+};
+const dup=e=>{
  if(!drag||e.pointerId!==drag.id)return;const d=drag;drag=null;
- if(!d.m){to(at===0?1:at===1?2:1);return}
+ if(!d.m){if(d.src==='grab')to(at===0?1:at===1?2:1);return}
  const a=d.h[0],b=d.h[d.h.length-1],dt=(b[1]-a[1])/1000,vel=dt>0?(b[0]-a[0])/dt:0,p=y+project(vel);
  let best=0;DET.forEach((x,i)=>{if(Math.abs(x-p)<Math.abs(DET[best]-p))best=i});to(best,vel);
 };
-$('grab').addEventListener('pointerup',gup);$('grab').addEventListener('pointercancel',gup);
+['grab','body'].forEach(id=>{const el=$(id);
+ el.addEventListener('pointerdown',e=>dstart(e,id));el.addEventListener('pointermove',dmove);
+ el.addEventListener('pointerup',dup);el.addEventListener('pointercancel',dup);});
+// Inhalt scrollt erst, wenn das Menü ganz offen ist
+const lockBody=()=>$('body').classList.toggle('lock',!desk.matches&&at<2);
 
 // ── Bereiche ──
 const TITLES={suche:'',ebenen:'Ebenen',info:'Info'};
@@ -487,7 +494,7 @@ async function parcel(ll){
 const relayout=()=>{layout();tlayout();tset(KEYS.indexOf(cur)*tw);if(desk.matches){sheet.style.transform='';return}set(DET[at])};
 addEventListener('resize',relayout);
 desk.addEventListener('change',()=>location.reload());
-show('suche');layout();tlayout();tset(0);set(DET[0]);
+show('suche');layout();tlayout();tset(0);set(DET[0]);lockBody();
 }
 </script>
 </body>
