@@ -25,6 +25,10 @@ input[type=range]{width:100%}
 #legends img{max-width:100%;display:block;margin:2px 0 10px}
 #legends h3{font-size:13px;margin:8px 0 2px}
 .hint{font-size:13px;color:#555;margin:4px 0}
+#parcel{border:1px solid #ddd;border-left:4px solid var(--acc);border-radius:4px;padding:8px 10px;margin-bottom:10px}
+#parcel .num{font-size:20px;font-weight:700}
+#parcel a.btn{display:block;margin:6px 0;padding:10px 12px;background:var(--blue);color:#fff;text-decoration:none;border-radius:4px;font-size:14px}
+#parcel a.btn.sec{background:#fff;color:var(--blue);border:1px solid var(--blue)}
 .presets{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
 .presets button{font:inherit;font-size:14px;padding:8px 12px;border:1px solid var(--blue);background:#fff;color:var(--blue);border-radius:4px;cursor:pointer}
 .presets button:hover,.presets button:focus-visible{background:var(--blue);color:#fff}
@@ -46,6 +50,7 @@ input[type=range]{width:100%}
 <h2>Transparenz Themenebenen</h2>
 <input type="range" id="op" min="0" max="100" value="70">
 <h2>Info zur angeklickten Stelle</h2>
+<div id="parcel"><p class="hint">Parzelle in der Karte anklicken: Hier erscheinen Nummer, E-GRID und Direktlinks.</p></div>
 <p class="hint"><b>Parzelle</b></p>
 <iframe id="infoP" title="Parzelleninfo"></iframe>
 <p class="hint"><b>Zone / Festlegungen</b></p>
@@ -157,7 +162,41 @@ map.on('click',e=>{
  document.getElementById('infoP').src=AV+'?'+q.toString();
  if(mk)map.removeLayer(mk);
  mk=L.circleMarker(e.latlng,{radius:6,color:'#c1121f',weight:2,fillOpacity:.3}).addTo(map);
+ parcelLinks(e.latlng);
 });
+
+// WGS84 -> LV95 (Näherungsformel swisstopo, Genauigkeit ~1 m)
+const toLV95=(lat,lng)=>{
+ const p=(lat*3600-169028.66)/10000,l=(lng*3600-26782.5)/10000;
+ const E=2600072.37+211455.93*l-10938.51*l*p-0.36*l*p*p-44.54*l*l*l;
+ const N=1200147.07+308807.95*p+3745.25*l*l+76.63*p*p-194.56*l*l*p+119.79*p*p*p;
+ return [Math.round(E),Math.round(N)];
+};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const box=document.getElementById('parcel');
+async function parcelLinks(ll){
+ const [E,N]=toLV95(ll.lat,ll.lng);
+ const gaMap='https://map.geo.admin.ch/?lang=de&center='+E+','+N+'&z=12&layers=ch.kantone.cadastralwebmap-farbe';
+ box.innerHTML='<p class="hint">Parzelle wird gesucht …</p>';
+ const q=new URLSearchParams({geometryType:'esriGeometryPoint',geometry:E+','+N,sr:'2056',layers:'all:ch.kantone.cadastralwebmap-farbe',tolerance:'0',mapExtent:(E-50)+','+(N-50)+','+(E+50)+','+(N+50),imageDisplay:'100,100,96',returnGeometry:'false',lang:'de'});
+ try{
+  const r=await fetch('https://api3.geo.admin.ch/rest/services/api/MapServer/identify?'+q);
+  const j=await r.json();
+  const a=(j.results||[]).map(x=>x.attributes||x.properties||{}).find(x=>x.egris_egrid)||(j.results&&j.results[0]&&(j.results[0].attributes||j.results[0].properties));
+  if(!a){box.innerHTML='<p class="hint">Keine Parzelle an dieser Stelle gefunden.</p><a class="btn sec" target="_blank" rel="noopener" href="'+gaMap+'">Stelle auf map.geo.admin.ch öffnen</a>';return;}
+  const eg=a.egris_egrid||'';
+  box.innerHTML='<div class="num">Parzelle '+esc(a.number)+'</div>'+
+   '<div class="hint">E-GRID '+esc(eg)+(a.identnd?' · '+esc(a.identnd):'')+'</div>'+
+   (eg?'<a class="btn" target="_blank" rel="noopener" href="https://oereb.geo.sh.ch/extract/pdf/?EGRID='+encodeURIComponent(eg)+'">ÖREB-Auszug (PDF)</a>':'')+
+   (a.geoportal_url?'<a class="btn sec" target="_blank" rel="noopener" href="'+esc(a.geoportal_url)+'">Im Geoportal Schaffhausen öffnen</a>':'<a class="btn sec" target="_blank" rel="noopener" href="https://map.geo.sh.ch/">Geoportal Schaffhausen öffnen</a>')+
+   '<a class="btn sec" target="_blank" rel="noopener" href="'+gaMap+'">Auf map.geo.admin.ch öffnen</a>'+
+   (eg?'<button class="btn sec" id="cpy" style="width:100%;font:inherit;font-size:14px;padding:10px;cursor:pointer;border:1px solid var(--blue);color:var(--blue);background:#fff;border-radius:4px">E-GRID kopieren</button>':'');
+  const c=document.getElementById('cpy');
+  if(c)c.onclick=()=>navigator.clipboard.writeText(eg).then(()=>c.textContent='Kopiert ✓').catch(()=>c.textContent=eg);
+ }catch(err){
+  box.innerHTML='<p class="hint">Parzellenabfrage nicht möglich.</p><a class="btn sec" target="_blank" rel="noopener" href="'+gaMap+'">Stelle auf map.geo.admin.ch öffnen</a>';
+ }
+}
 }
 </script>
 </body>
