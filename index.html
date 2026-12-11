@@ -69,12 +69,12 @@ button{font:inherit;color:inherit}
 #sheet{position:fixed;z-index:1001;left:0;right:0;bottom:0;height:92dvh;
  border-radius:22px 22px 0 0;display:flex;flex-direction:column;will-change:transform}
 #grab{flex:none;padding:8px 16px 6px;cursor:grab;touch-action:none}
-#grab .h{width:38px;height:5px;border-radius:3px;background:var(--fill2);margin:0 auto 10px}
+#grab .h{width:38px;height:5px;border-radius:3px;background:var(--fill2);margin:0 auto 8px}
 .seg{display:flex;background:var(--fill);border-radius:10px;padding:2px;gap:2px}
 .seg button{flex:1;min-height:36px;border:0;background:none;border-radius:8px;font-size:14px;font-weight:500;cursor:pointer;color:var(--fg)}
 .seg button[aria-selected=true]{background:var(--glass-menu-surface);box-shadow:0 1px 4px rgba(0,0,0,.14);font-weight:600}
 #body{flex:1;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;
- padding:8px 16px calc(env(safe-area-inset-bottom) + 24px)}
+ padding:8px 16px calc(env(safe-area-inset-bottom) + 100px)}
 .pane[hidden]{display:none}
 h2{font-size:13px;font-weight:600;text-transform:none;letter-spacing:.01em;color:var(--fg2);margin:18px 4px 6px}
 h2:first-child{margin-top:6px}
@@ -112,6 +112,24 @@ iframe{width:100%;height:220px;border:0;border-radius:12px;background:#fff}
 .leaflet-top.leaflet-right,.leaflet-top.leaflet-left{top:calc(env(safe-area-inset-top) + 64px)}
 .leaflet-top.leaflet-left .leaflet-control-attribution{border-radius:0 8px 8px 0;margin:0}
 
+#stitle{text-align:center;font-size:17px;font-weight:600;letter-spacing:-.01em}
+/* ── Liquid-Glass-Tab-Leiste mit Schieberegler ── */
+#tabbar{position:fixed;z-index:1002;left:50%;bottom:calc(env(safe-area-inset-bottom) + 12px);transform:translateX(-50%);
+ width:min(340px,calc(100% - 40px));display:flex;padding:4px;border-radius:9999px;touch-action:none;user-select:none;-webkit-user-select:none;
+ background:color-mix(in srgb,var(--glass-menu-surface) 80%,transparent);-webkit-backdrop-filter:blur(30px) saturate(180%);backdrop-filter:blur(30px) saturate(180%)}
+#tabbar button{flex:1;position:relative;z-index:1;border:0;background:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
+ min-height:54px;font-size:11px;font-weight:600;color:var(--fg);cursor:pointer;transition:color .2s}
+#tabbar button svg{width:24px;height:24px}
+#tabbar button[aria-selected=true]{color:var(--accent)}
+#thumb{position:absolute;z-index:0;top:4px;bottom:4px;left:4px;border-radius:9999px;opacity:0;
+ background:linear-gradient(180deg,rgba(255,255,255,.55),rgba(255,255,255,.28));
+ box-shadow:0 4px 14px rgba(0,0,0,.12),inset 0 1px 0 rgba(255,255,255,.9),inset 0 0 0 1px rgba(255,255,255,.35),inset 0 -1px 0 rgba(0,0,0,.04);
+ -webkit-backdrop-filter:blur(2px) saturate(180%);backdrop-filter:blur(2px) saturate(180%);
+ transition:opacity .2s,scale .25s cubic-bezier(.16,1,.3,1);will-change:transform}
+html[data-theme=dark] #thumb{background:linear-gradient(180deg,rgba(255,255,255,.2),rgba(255,255,255,.08));
+ box-shadow:0 4px 14px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.4),inset 0 0 0 1px rgba(255,255,255,.12)}
+#thumb.on{opacity:1}
+#thumb.lift{scale:1.12 1.18}
 /* Zoom-Knöpfe als Glas */
 .leaflet-bar{border:1px solid var(--glass-border)!important;border-radius:14px!important;overflow:hidden;box-shadow:var(--glass-menu-shadow)!important;background:color-mix(in srgb,var(--glass-menu-surface) 62%,transparent);-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px)}
 .leaflet-bar a{background:transparent!important;color:var(--fg)!important;width:40px!important;height:40px!important;line-height:40px!important;border-color:var(--sep)!important}
@@ -140,11 +158,7 @@ iframe{width:100%;height:220px;border:0;border-radius:12px;background:#fff}
 <section id="sheet" class="glass-menu" aria-label="Kartenbedienung">
  <div id="grab">
   <div class="h"></div>
-  <div class="seg" role="tablist">
-   <button role="tab" data-t="parzelle" aria-selected="true">Parzelle</button>
-   <button role="tab" data-t="ebenen" aria-selected="false">Ebenen</button>
-   <button role="tab" data-t="legende" aria-selected="false">Legende</button>
-  </div>
+  <div id="stitle">Parzelle</div>
  </div>
  <div id="body">
   <div class="pane" id="p_parzelle">
@@ -179,6 +193,13 @@ iframe{width:100%;height:220px;border:0;border-radius:12px;background:#fff}
   <p class="src">Ohne Rechtsverbindlichkeit. Massgebend ist der genehmigte Zonenplan der Gemeinde bzw. der amtliche ÖREB-Auszug. Quellen: Kanton Schaffhausen via geodienste.ch; BFS, ARE, BAV, ASTRA, BAK, BAFU, swisstopo via geo.admin.ch.</p>
  </div>
 </section>
+
+<nav id="tabbar" class="glass-menu" role="tablist" aria-label="Menü">
+ <div id="thumb" aria-hidden="true"></div>
+ <button role="tab" data-t="parzelle" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg><span>Parzelle</span></button>
+ <button role="tab" data-t="ebenen" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/></svg><span>Ebenen</span></button>
+ <button role="tab" data-t="legende" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="5" height="5" rx="1"/><rect x="3" y="15" width="5" height="5" rx="1"/><path d="M12 6.5h9M12 17.5h9"/></svg><span>Legende</span></button>
+</nav>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
@@ -267,19 +288,19 @@ $('op').addEventListener('input',e=>CAT.forEach(([id])=>{if(!FIXED.includes(id))
 
 // Tabs
 const tab=t=>{
- document.querySelectorAll('#grab .seg button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t?'true':'false'));
+ cur=t;$('stitle').textContent={parzelle:'Parzelle',ebenen:'Ebenen',legende:'Legende'}[t];
  document.querySelectorAll('.pane').forEach(p=>p.hidden=p.id!=='p_'+t);
 };
-document.querySelectorAll('#grab .seg button').forEach(b=>b.addEventListener('click',()=>{tab(b.dataset.t);if(sheetAt===0)toDetent(1)}));
+
 
 // ── Bottom Sheet mit Federphysik (Apple: Drawer damping 0.8, response 0.3) ──
 const sheet=$('sheet'),desk=matchMedia('(min-width:900px)');
-let H=0,DET=[],y=0,v=0,raf=0,sheetAt=0;
+let H=0,DET=[],y=0,v=0,raf=0,sheetAt=0,cur='parzelle';
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const layout=()=>{
  H=sheet.offsetHeight;const vh=innerHeight;
  // Detents als translateY: eingeklappt (Kopf sichtbar), halb, voll
- DET=[H-118,H-vh*.5,0].map(n=>Math.max(0,n));
+ DET=[H+24,Math.max(0,H-vh*.5),0];
 };
 const set=n=>{y=n;sheet.style.transform='translate3d(0,'+n+'px,0)'};
 const spring=(target,vel=0,damping=.8,response=.3)=>{
@@ -295,13 +316,13 @@ const spring=(target,vel=0,damping=.8,response=.3)=>{
  };
  raf=requestAnimationFrame(step);
 };
-const toDetent=(i,vel=0)=>{sheetAt=i;spring(DET[i],vel)};
+const toDetent=(i,vel=0)=>{sheetAt=i;spring(DET[i],vel);showThumb()};
 const rubber=(o,d,c=.55)=>(o*d*c)/(d+c*Math.abs(o));
 const project=(vel,d=.998)=>(vel/1000)*d/(1-d);
 
 let drag=null;
 const down=e=>{
- if(desk.matches||e.target.closest('.seg button'))return;
+ if(desk.matches)return;
  cancelAnimationFrame(raf);
  drag={id:e.pointerId,start:e.clientY,y0:y,hist:[[e.clientY,performance.now()]],moved:false};
  $('grab').setPointerCapture(e.pointerId);
@@ -310,8 +331,8 @@ const move=e=>{
  if(!drag||e.pointerId!==drag.id)return;
  const dy=e.clientY-drag.start;
  if(!drag.moved&&Math.abs(dy)<6)return;drag.moved=true;
- let n=drag.y0+dy;const max=DET[0];
- if(n<0)n=-rubber(-n,H);else if(n>max)n=max+rubber(n-max,H);
+ let n=drag.y0+dy;
+ if(n<0)n=-rubber(-n,H);
  set(n);
  drag.hist.push([e.clientY,performance.now()]);if(drag.hist.length>6)drag.hist.shift();
 };
@@ -319,7 +340,7 @@ const up=e=>{
  if(!drag||e.pointerId!==drag.id)return;
  const h=drag.hist,a=h[0],b=h[h.length-1],dt=(b[1]-a[1])/1000;
  const vel=dt>0?(b[0]-a[0])/dt:0;const moved=drag.moved;drag=null;
- if(!moved){toDetent(sheetAt===0?1:sheetAt);return}
+ if(!moved){toDetent(sheetAt===2?1:2);return}
  const proj=y+project(vel);
  let best=0;DET.forEach((d,i)=>{if(Math.abs(d-proj)<Math.abs(DET[best]-proj))best=i});
  toDetent(best,vel);
@@ -332,6 +353,61 @@ const relayout=()=>{layout();if(desk.matches){sheet.style.transform='';return}se
 addEventListener('resize',relayout);
 desk.addEventListener('change',()=>location.reload());
 layout();set(DET[0]);
+
+// ── Liquid-Glass-Schieberegler (Tab-Leiste) ──
+const bar=$('tabbar'),thumb=$('thumb'),tabs=[...bar.querySelectorAll('button')],KEYS=tabs.map(b=>b.dataset.t);
+let tw=0,tx=0,tv=0,traf=0;
+const tlayout=()=>{tw=(bar.clientWidth-8)/3;thumb.style.width=tw+'px'};
+const tset=x=>{tx=x;thumb.style.transform='translate3d('+x+'px,0,0)'};
+const mark=i=>tabs.forEach((b,j)=>b.setAttribute('aria-selected',j===i&&thumb.classList.contains('on')?'true':'false'));
+const showThumb=()=>{const open=desk.matches||sheetAt>0;thumb.classList.toggle('on',open);mark(open?KEYS.indexOf(cur):-1)};
+const moveThumb=(i,instant)=>{
+ cancelAnimationFrame(traf);const target=i*tw;
+ if(instant||reduce){tset(target);return}
+ const k=Math.pow(2*Math.PI/.35,2),c=4*Math.PI*.8/.35;let last=performance.now();
+ const step=t=>{const dt=Math.min(.032,(t-last)/1000);last=t;tv+=(-k*(tx-target)-c*tv)*dt;tset(tx+tv*dt);
+  if(Math.abs(tv)<5&&Math.abs(tx-target)<.5){tset(target);tv=0;return}traf=requestAnimationFrame(step)};
+ traf=requestAnimationFrame(step);
+};
+const choose=i=>{
+ const t=KEYS[i];
+ if(!desk.matches&&t===cur&&sheetAt>0){toDetent(0);return}
+ tab(t);moveThumb(i);
+ if(!desk.matches&&sheetAt===0)toDetent(1);else showThumb();
+};
+let td=null;
+bar.addEventListener('pointerdown',e=>{
+ cancelAnimationFrame(traf);bar.setPointerCapture(e.pointerId);
+ const r=bar.getBoundingClientRect();
+ td={id:e.pointerId,x0:e.clientX,left:r.left+4,moved:false,hist:[[e.clientX,performance.now()]]};
+});
+bar.addEventListener('pointermove',e=>{
+ if(!td||e.pointerId!==td.id)return;
+ if(!td.moved&&Math.abs(e.clientX-td.x0)<8)return;
+ if(!td.moved){td.moved=true;thumb.classList.add('on','lift');tv=0}
+ const max=2*tw;let x=e.clientX-td.left-tw/2;
+ if(x<0)x=-rubber(-x,tw);else if(x>max)x=max+rubber(x-max,tw);
+ tset(x);mark(Math.max(0,Math.min(2,Math.round(x/tw))));
+ td.hist.push([e.clientX,performance.now()]);if(td.hist.length>6)td.hist.shift();
+});
+const tup=e=>{
+ if(!td||e.pointerId!==td.id)return;
+ const d=td;td=null;thumb.classList.remove('lift');
+ if(!d.moved){const i=Math.max(0,Math.min(2,Math.floor((e.clientX-d.left)/tw)));choose(i);return}
+ const a=d.hist[0],b=d.hist[d.hist.length-1],dt=(b[1]-a[1])/1000,vel=dt>0?(b[0]-a[0])/dt:0;
+ const i=Math.max(0,Math.min(2,Math.round((tx+project(vel,.99))/tw)));
+ tv=vel;tab(KEYS[i]);moveThumb(i);
+ if(!desk.matches&&sheetAt===0)toDetent(1);else showThumb();
+};
+bar.addEventListener('pointerup',tup);bar.addEventListener('pointercancel',tup);
+bar.addEventListener('keydown',e=>{
+ const i=KEYS.indexOf(cur);
+ if(e.key==='ArrowRight'&&i<2){e.preventDefault();choose(i+1);tabs[i+1].focus()}
+ if(e.key==='ArrowLeft'&&i>0){e.preventDefault();choose(i-1);tabs[i-1].focus()}
+ if(e.key==='Enter'||e.key===' '){const j=tabs.indexOf(document.activeElement);if(j>=0){e.preventDefault();choose(j)}}
+});
+tlayout();tset(0);showThumb();
+addEventListener('resize',()=>{tlayout();tset(KEYS.indexOf(cur)*tw)});
 
 // ── Standort / Zentrieren ──
 let me=null;
@@ -365,7 +441,7 @@ map.on('click',e=>{
  $('info').src=NPL+'?'+q.toString();$('zone').hidden=false;
  if(mk)map.removeLayer(mk);
  mk=L.circleMarker(e.latlng,{radius:7,color:'#fff',weight:3,fillColor:'#d1242f',fillOpacity:1}).addTo(map);
- tab('parzelle');if(!desk.matches&&sheetAt===0)toDetent(1);
+ tab('parzelle');moveThumb(0,true);if(!desk.matches&&sheetAt===0)toDetent(1);
  parcelLinks(e.latlng);
 });
 
