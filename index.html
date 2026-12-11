@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="de-CH">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zonenplan Löhningen</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{--ink:#10131a;--acc:#c1121f;--blue:#0b4f8a;--bg:#fff}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink)}
+header{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;padding:10px 16px;background:var(--ink);color:#fff}
+header h1{font-size:20px;margin:0;font-weight:700}
+header small{opacity:.75}
+#wrap{display:flex;height:calc(100% - 52px)}
+#map{flex:1}
+aside{width:340px;overflow:auto;padding:14px 16px;border-left:1px solid #ddd;background:var(--bg)}
+aside h2{font-size:15px;margin:16px 0 6px}
+aside h2:first-child{margin-top:0}
+details{border-top:1px solid #e3e3e3;padding:6px 0}
+summary{font-weight:700;cursor:pointer;padding:4px 0}
+label{display:block;margin:4px 0}
+input[type=range]{width:100%}
+#info,#infoP{width:100%;height:180px;border:1px solid #ddd;border-radius:4px}
+#legends img{max-width:100%;display:block;margin:2px 0 10px}
+#legends h3{font-size:13px;margin:8px 0 2px}
+.hint{font-size:13px;color:#555;margin:4px 0}
+.presets{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+.presets button{font:inherit;font-size:14px;padding:8px 12px;border:1px solid var(--blue);background:#fff;color:var(--blue);border-radius:4px;cursor:pointer}
+.presets button:hover,.presets button:focus-visible{background:var(--blue);color:#fff}
+@media(max-width:760px){#wrap{flex-direction:column}aside{width:auto;height:50%;border-left:0;border-top:1px solid #ddd}}
+</style>
+</head>
+<body>
+<header><h1>Zonenplan Löhningen</h1><small>Zonen · Parzellen · Innenentwicklung · Erschliessung &amp; Mobilität – live aus geodienste.ch und geo.admin.ch</small></header>
+<div id="wrap">
+<div id="map"></div>
+<aside>
+<h2>Themen</h2>
+<div class="presets">
+ <button data-p="zonen">Zonenplan</button>
+ <button data-p="innen">Innenentwicklung</button>
+ <button data-p="mob">Erschliessung &amp; Mobilität</button>
+</div>
+<div id="layers"></div>
+<h2>Transparenz Themenebenen</h2>
+<input type="range" id="op" min="0" max="100" value="70">
+<h2>Info zur angeklickten Stelle</h2>
+<p class="hint"><b>Parzelle</b></p>
+<iframe id="infoP" title="Parzelleninfo"></iframe>
+<p class="hint"><b>Zone / Festlegungen</b></p>
+<iframe id="info" title="Zoneninfo"></iframe>
+<p class="hint">Details zu Bundesebenen (Hektarwerte, Gebäude, ÖV): <a id="galink" href="#" target="_blank" rel="noopener">aktive Ebenen auf map.geo.admin.ch öffnen</a></p>
+<h2>Legenden</h2>
+<div id="legends"></div>
+<p class="hint">Darstellung ohne Rechtsverbindlichkeit. Massgebend ist der genehmigte Zonenplan der Gemeinde. Quellen: Kanton Schaffhausen via geodienste.ch; BFS, ARE, BAV, ASTRA, BAK, BAFU, swisstopo via geo.admin.ch.</p>
+</aside>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+const NPL='https://geodienste.ch/db/npl_nutzungsplanung_v1_2_0/deu';
+const AV='https://geodienste.ch/db/av_0/deu';
+const GA='https://wms.geo.admin.ch/';
+const map=L.map('map').setView([47.7015,8.5860],15);
+const swt=id=>L.tileLayer('https://wmts.geo.admin.ch/1.0.0/'+id+'/default/current/3857/{z}/{x}/{y}.jpeg',{maxZoom:20,maxNativeZoom:19,attribution:'© swisstopo'});
+const bases={'Landeskarte grau':swt('ch.swisstopo.pixelkarte-grau'),'Landeskarte farbig':swt('ch.swisstopo.pixelkarte-farbe'),'Luftbild (SWISSIMAGE)':swt('ch.swisstopo.swissimage')};
+bases['Landeskarte grau'].addTo(map);
+L.control.layers(bases,null,{collapsed:true}).addTo(map);
+L.control.scale({imperial:false}).addTo(map);
+
+// [id, Gruppe, Titel, Dienst, Layer, standardmässig an, Legende?]
+const CAT=[
+ ['grund','Nutzungsplanung & Parzellen','Grundnutzung (Zonen)',NPL,'grundnutzung',1,1],
+ ['ueb','Nutzungsplanung & Parzellen','Überlagernde Festlegungen (Flächen)',NPL,'ueberlagernde_nutzungsplaninhalte_flaechenbezogene_festlegungen',1,0],
+ ['lin','Nutzungsplanung & Parzellen','Überlagernde Festlegungen (Linien)',NPL,'ueberlagernde_nutzungsplaninhalte_linienbezogene_festlegungen',0,0],
+ ['pkt','Nutzungsplanung & Parzellen','Überlagernde Festlegungen (Punkte)',NPL,'ueberlagernde_nutzungsplaninhalte_punktbezogene_festlegungen',0,0],
+ ['lie','Nutzungsplanung & Parzellen','Parzellen (Liegenschaften, Nummern)',AV,'Liegenschaften',1,0],
+ ['bb','Nutzungsplanung & Parzellen','Gebäude / Bodenbedeckung',AV,'Bodenbedeckung',0,0],
+ ['adr','Nutzungsplanung & Parzellen','Gebäudeadressen',AV,'Gebaeudeadressen',0,0],
+ ['gem','Nutzungsplanung & Parzellen','Gemeindegrenzen',GA,'ch.swisstopo.swissboundaries3d-gemeinde-flaeche.fill',1,0],
+
+ ['bz','Innenentwicklung','Bauzonen Schweiz (harmonisiert, ARE)',GA,'ch.are.bauzonen',0,1],
+ ['ew','Innenentwicklung','Einwohner pro Hektare (STATPOP)',GA,'ch.bfs.volkszaehlung-bevoelkerungsstatistik_einwohner',0,1],
+ ['bes','Innenentwicklung','Beschäftigte (VZÄ) pro Hektare (STATENT)',GA,'ch.bfs.betriebszaehlungen-beschaeftigte_vollzeitaequivalente',0,1],
+ ['geb','Innenentwicklung','Gebäude pro Hektare',GA,'ch.bfs.volkszaehlung-gebaeudestatistik_gebaeude',0,1],
+ ['whg','Innenentwicklung','Wohnungen pro Hektare',GA,'ch.bfs.volkszaehlung-gebaeudestatistik_wohnungen',0,1],
+ ['gst','Innenentwicklung','GWR Gebäudestatus (projektiert, im Bau, bestehend)',GA,'ch.bfs.gebaeude_wohnungs_register',0,1],
+
+ ['oev','Erschliessung & Mobilität','ÖV-Güteklassen (ARE)',GA,'ch.are.gueteklassen_oev',0,1],
+ ['hst','Erschliessung & Mobilität','ÖV-Haltestellen (BAV)',GA,'ch.bav.haltestellen-oev',0,1],
+ ['str','Erschliessung & Mobilität','Verkehrsbelastung Strasse heute (ARE)',GA,'ch.are.belastung-personenverkehr-strasse',0,1],
+ ['str50','Erschliessung & Mobilität','Verkehrsbelastung Strasse 2050 (ARE)',GA,'ch.are.belastung-personenverkehr-strasse_zukunft',0,1],
+ ['velo','Erschliessung & Mobilität','Veloland Schweiz (Routen)',GA,'ch.astra.veloland',0,1],
+
+ ['isos','Ortsbild & Energie','ISOS – Ortsbildaufnahme',GA,'ch.bak.bundesinventar-schuetzenswerte-ortsbilder',0,1],
+ ['isosf','Ortsbild & Energie','ISOS – Fotostandorte',GA,'ch.bak.bundesinventar-schuetzenswerte-ortsbilder_fotos',0,0],
+ ['heiz','Ortsbild & Energie','GWR – Energiequelle Heizung',GA,'ch.bfs.gebaeude_wohnungs_register_waermequelle_heizung',0,1],
+ ['co2','Ortsbild & Energie','CO₂-Ausstoss Gebäude (BAFU)',GA,'ch.bafu.klima-co2_ausstoss_gebaeude',0,1]
+];
+const PRESETS={
+ zonen:['grund','ueb','lie','gem'],
+ innen:['grund','lie','gem','ew','gst'],
+ mob:['grund','gem','oev','hst','str']
+};
+const attr=u=>u===GA?'© Bund / geo.admin.ch':'Kanton SH / geodienste.ch';
+const lyr={};
+CAT.forEach(([id,,,url,name])=>{
+ const fixed=(id==='gem'||id==='lie'||id==='adr'||id==='hst'||id==='isosf');
+ lyr[id]=L.tileLayer.wms(url,{layers:name,format:'image/png',transparent:true,version:'1.3.0',opacity:fixed?1:.7,maxZoom:20,attribution:attr(url)});
+ lyr[id].fixed=fixed;
+});
+
+// Seitenleiste aufbauen
+const groups=[...new Set(CAT.map(c=>c[1]))];
+document.getElementById('layers').innerHTML=groups.map((g,i)=>
+ '<details'+(i===0?' open':'')+' data-g="'+g+'"><summary>'+g+'</summary>'+
+ CAT.filter(c=>c[1]===g).map(c=>'<label><input type="checkbox" id="c_'+c[0]+'"'+(c[5]?' checked':'')+'> '+c[2]+'</label>').join('')+
+ '</details>').join('');
+
+const legendUrl=(url,name)=>url===GA
+ ?'https://api3.geo.admin.ch/static/images/legends/'+name+'_de.png'
+ :url+'?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetLegendGraphic&FORMAT=image/png&SLD_VERSION=1.1.0&LAYER='+name;
+const legendAlt=name=>GA+'?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetLegendGraphic&FORMAT=image/png&SLD_VERSION=1.1.0&LANG=de&LAYER='+name;
+
+const on=id=>document.getElementById('c_'+id).checked;
+const sync=()=>{
+ CAT.forEach(([id])=>on(id)?lyr[id].addTo(map):map.removeLayer(lyr[id]));
+ const act=CAT.filter(c=>on(c[0])&&c[6]);
+ document.getElementById('legends').innerHTML=act.length?act.map(c=>
+  '<h3>'+c[2]+'</h3><img alt="Legende '+c[2]+'" src="'+legendUrl(c[3],c[4])+'"'+
+  (c[3]===GA?' onerror="this.onerror=null;this.src=\''+legendAlt(c[4])+'\'"':'')+'>').join(''):'<p class="hint">Keine Ebene mit Legende aktiv.</p>';
+ const ga=CAT.filter(c=>on(c[0])&&c[3]===GA&&c[0]!=='gem').map(c=>c[4]);
+ document.getElementById('galink').href='https://map.geo.admin.ch/?lang=de&swisssearch=L%C3%B6hningen'+(ga.length?'&layers='+ga.join(','):'');
+};
+document.getElementById('layers').addEventListener('change',sync);
+sync();
+
+document.querySelectorAll('.presets button').forEach(b=>b.addEventListener('click',()=>{
+ const set=PRESETS[b.dataset.p];
+ CAT.forEach(([id])=>{document.getElementById('c_'+id).checked=set.includes(id)});
+ const grp={zonen:'Nutzungsplanung & Parzellen',innen:'Innenentwicklung',mob:'Erschliessung & Mobilität'}[b.dataset.p];
+ document.querySelectorAll('#layers details').forEach(d=>d.open=(d.dataset.g===grp||d.dataset.g==='Nutzungsplanung & Parzellen'));
+ if(b.dataset.p==='mob')map.setZoom(14);else map.setZoom(15);
+ sync();
+}));
+
+document.getElementById('op').addEventListener('input',e=>CAT.forEach(([id])=>{if(!lyr[id].fixed)lyr[id].setOpacity(e.target.value/100)}));
+
+let mk=null;
+map.on('click',e=>{
+ const s=map.getSize(),b=map.getBounds(),sw=map.options.crs.project(b.getSouthWest()),ne=map.options.crs.project(b.getNorthEast()),p=map.latLngToContainerPoint(e.latlng).round();
+ const nplAct=CAT.filter(c=>c[3]===NPL&&on(c[0])).map(c=>c[4]).join(',')||'grundnutzung';
+ const q=new URLSearchParams({SERVICE:'WMS',VERSION:'1.3.0',REQUEST:'GetFeatureInfo',LAYERS:nplAct,QUERY_LAYERS:nplAct,CRS:'EPSG:3857',BBOX:[sw.x,sw.y,ne.x,ne.y].join(','),WIDTH:s.x,HEIGHT:s.y,I:p.x,J:p.y,INFO_FORMAT:'text/html',FEATURE_COUNT:10});
+ document.getElementById('info').src=NPL+'?'+q.toString();
+ q.set('LAYERS','RESF,OSNR');q.set('QUERY_LAYERS','RESF,OSNR');
+ document.getElementById('infoP').src=AV+'?'+q.toString();
+ if(mk)map.removeLayer(mk);
+ mk=L.circleMarker(e.latlng,{radius:6,color:'#c1121f',weight:2,fillOpacity:.3}).addTo(map);
+});
+}
+</script>
+</body>
+</html>
