@@ -36,11 +36,11 @@ html[data-theme=dark]{
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{height:100%;margin:0;overflow:hidden;background:#d9dde3;color:var(--fg);
+html,body{height:100%;min-height:100vh;min-height:100lvh;margin:0;overflow:hidden;background:var(--surface);color:var(--fg);
  font:17px/1.4 -apple-system,system-ui,"SF Pro Text","Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
 button,input{font:inherit;color:inherit}
 a{color:var(--accent)}
-#map{position:fixed;inset:0}
+#map{position:fixed;top:0;left:0;right:0;height:100vh;height:100lvh;min-height:100%}
 
 /* Glas (Menü-Stufe: lesbar über beliebigem Karteninhalt) */
 .glass{background:color-mix(in srgb,var(--surface) 64%,transparent);border:1px solid var(--border);
@@ -493,6 +493,10 @@ async function parcel(ll){
 // ── Start ──
 const relayout=()=>{layout();tlayout();tset(KEYS.indexOf(cur)*tw);if(desk.matches){sheet.style.transform='';return}set(DET[at])};
 addEventListener('resize',relayout);
+const fit=()=>{map.invalidateSize({pan:false});relayout()};
+if(window.visualViewport)visualViewport.addEventListener('resize',fit);
+addEventListener('orientationchange',()=>setTimeout(fit,300));
+addEventListener('pageshow',()=>setTimeout(fit,50));
 desk.addEventListener('change',()=>location.reload());
 show('suche');layout();tlayout();tset(0);set(DET[0]);lockBody();
 }
