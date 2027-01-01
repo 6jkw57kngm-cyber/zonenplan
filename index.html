@@ -105,6 +105,7 @@ input[type=range]{width:100%;accent-color:var(--accent);height:32px}
 html.kb #sheet{background:color-mix(in srgb,var(--surface) 96%,transparent)}
 html.kb #tabbar{visibility:hidden}
 /* Parzellen-Karte */
+iframe{width:100%;height:230px;border:0;border-radius:12px;background:#fff}
 .pnum{font-size:28px;font-weight:700;letter-spacing:-.02em;line-height:1.1;margin:6px 4px 2px}
 .pmeta{font-size:14px;color:var(--fg2);margin:0 4px 12px;font-variant-numeric:tabular-nums}
 .acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:4px 0 6px}
@@ -230,11 +231,17 @@ const desk=matchMedia('(min-width:900px)');
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // JSON holen; Serverfehler, unerwartete Antworten und Zeitüberschreitung gelten als Fehler, nie als «nichts gefunden»
+const get=async url=>{
+ const c=new AbortController(),t=setTimeout(()=>c.abort(),30000);
+ try{const r=await fetch(url,{signal:c.signal});if(!r.ok)throw new Error('Fehler '+r.status);return await r.text()}
+ catch(e){throw e.name==='AbortError'?new Error('Zeitüberschreitung'):e instanceof TypeError?Object.assign(new Error('Verbindung blockiert oder unterbrochen'),{blocked:true}):e}
+ finally{clearTimeout(t)}
+};
 const getList=async(url,key)=>{
- const c=new AbortController(),t=setTimeout(()=>c.abort(),12000);
- try{const r=await fetch(url,{signal:c.signal});if(!r.ok)throw new Error('HTTP '+r.status);
-  const j=await r.json();if(!Array.isArray(j[key]))throw new Error('Unerwartete Antwort');return j[key];
- }finally{clearTimeout(t)}
+ const t=await get(url);let j;
+ try{j=JSON.parse(t)}catch(e){throw new Error('unerwartete Antwort: '+(e.message+' · '+t.trim()).slice(0,110))}
+ if(!Array.isArray(j[key]))throw new Error('unerwartete Antwort: '+t.trim().slice(0,80));
+ return j[key];
 };
 
 // ── Karte ──
@@ -523,8 +530,13 @@ async function zone(ll,n){
     esc(d.title||d.url.split('/').pop())+'<small>'+esc([d.typ,d.nr,fdate(d.ab)].filter(Boolean).join(' · '))+'</small></span><span class="chev">›</span></a>').join('')+'</div>':'');
  }catch(e){
   if(n!==pn)return;
-  box.innerHTML='<h2>Zone</h2><p class="hint">Zone nicht geladen: Der Kartendienst des Kantons antwortet nicht. Das heisst nicht, dass hier keine Zone gilt.<br><button class="retry">Nochmals versuchen</button></p>';
+  box.innerHTML='<h2>Zone</h2><p class="hint">Zone nicht geladen. Das heisst nicht, dass hier keine Zone gilt.<br><button class="retry">Nochmals versuchen</button></p><div></div><p class="src">Grund: '+esc(e.message)+'</p>';
   box.querySelector('button').onclick=()=>zone(ll,n);
+  // Ersatz: Tabelle des Kantons unverändert zeigen. Blockiert der Browser die Abfrage, geht das nur direkt im Rahmen.
+  wq.set('INFO_FORMAT','text/html');const url=NPL+'?'+wq,f=document.createElement('iframe');f.title='Tabelle des Kantons';
+  if(e.blocked)f.src=url;
+  else{f.setAttribute('sandbox','');try{f.srcdoc=await get(url)}catch(_){return}}
+  if(n===pn)box.querySelector('div').replaceChildren(f);
  }
 }
 async function parcel(ll,n){
