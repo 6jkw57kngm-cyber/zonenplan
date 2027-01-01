@@ -98,7 +98,7 @@ const legendSymbol=z=>{
 };
 const lgRow=z=>'<div class="lgr">'+legendSymbol(z)+'<span class="n">'+z[1]+'</span><span class="k">'+z[0]+'</span></div>';
 const ZLEG='<div id="lgview" aria-live="polite"></div><details id="lgall"><summary>Alle Zonentypen</summary>'+ZT.map(g=>'<div class="lgh">'+g[0]+'</div>'+g[1].map(lgRow).join('')).join('')+'</details>';
-// Welche Zonen im Kartenausschnitt vorkommen, an den Farben eines kleinen Kartenbilds erkennen. Gelingt das nicht, bleibt die ganze Liste.
+// Zonen im Kartenausschnitt erkennen. Bei einem Fehler bleibt die vollständige Legende manuell erreichbar.
 let sn=0,scanController=null;
 const cancelScan=()=>{++sn;if(scanController)scanController.abort();scanController=null};
 const scan=async()=>{
@@ -113,7 +113,7 @@ const scan=async()=>{
   const hit=ZALL.filter(z=>{if(!z[2])return false;const v=parseInt(z[2].slice(1),16);let m=0;for(const [q,f] of cnt)if(Math.abs((q>>16)-(v>>16))<7&&Math.abs((q>>8&255)-(v>>8&255))<7&&Math.abs((q&255)-(v&255))<7)m+=f;return m>=25});
   if(n!==sn)return;if(!hit.length)throw new Error('keine Farbe erkannt');
   $('lgview').innerHTML='<div class="lgh">Im Kartenausschnitt erkannt</div>'+hit.map(lgRow).join('');
- }catch(e){if(n===sn){$('lgview').innerHTML='';$('lgall').open=true}}finally{clearTimeout(t);if(scanController===c)scanController=null}
+ }catch(e){if(n===sn){$('lgview').innerHTML='<div class="lgh">Zonentypen im Kartenausschnitt nicht ermittelt.</div>'}}finally{clearTimeout(t);if(scanController===c)scanController=null}
 };
 // Ebenenliste: Schalter, Legende direkt unter der eingeschalteten Ebene
 const groups=[...new Set(CAT.map(c=>c[1]))];
@@ -138,7 +138,10 @@ document.querySelectorAll('#bases button').forEach(b=>b.addEventListener('click'
  map.removeLayer(base);base=BASES[b.dataset.b].addTo(map);base.bringToBack();
  document.querySelectorAll('#bases button').forEach(x=>x.setAttribute('aria-pressed',x===b?'true':'false'));
 }));
-$('op').addEventListener('input',e=>CAT.forEach(c=>{if(c[3]===NPL)lyr[c[0]].setOpacity(1-e.target.value/100)}));
+$('op').addEventListener('input',e=>{
+ $('opvalue').textContent=e.target.value+' %';
+ CAT.forEach(c=>{if(c[3]===NPL)lyr[c[0]].setOpacity(1-e.target.value/100)});
+});
 
 // ── Sheet (Federphysik nach Apple: Drawer damping 0.8, response 0.3) ──
 const sheet=$('sheet');
@@ -146,11 +149,12 @@ let H=0,DET=[],y=0,v=0,raf=0,at=0,cur='suche';
 sync();map.on('moveend',scan);
 const layout=()=>{
  H=sheet.offsetHeight;
+ sheet.style.setProperty('--sheet-header',$('grab').offsetHeight+'px');
  // Griff und Suchfeld, dazu der Bereich des Home-Balkens
  const peek=$('grab').offsetHeight+18+Math.max(0,parseFloat(getComputedStyle($('body')).paddingBottom)-28||0);
  DET=[Math.max(0,H-peek),Math.max(0,H-innerHeight*.52),0];
 };
-const set=n=>{y=n;sheet.style.transform='translate3d(0,'+n+'px,0)'};
+const set=n=>{y=n;sheet.style.transform='translate3d(0,'+n+'px,0)';sheet.style.setProperty('--sheet-offset',n+'px')};
 // Ohne Schwung kritisch gedämpft (kein Nachfedern), nach einem Wurf leicht federnd. Beim Umlenken bleibt das aktuelle Tempo erhalten.
 const spring=(target,vel=v,damping=1,response=.35)=>{
  cancelAnimationFrame(raf);
@@ -170,7 +174,7 @@ let drag=null;
 const dstart=(e,src)=>{
  if(desk.matches||drag)return;
  if(src==='grab'&&e.target.closest('#search,#close'))return;
- if(src==='body'&&(at===2||e.target.closest('input[type=range],.seg')))return;
+ if(src==='body'&&(cur==='ebenen'||at===2||e.target.closest('input[type=range],.seg')))return;
  cancelAnimationFrame(raf);v=0;drag={id:e.pointerId,el:e.currentTarget,src,s:e.clientY,y0:y,h:[[e.clientY,performance.now()]],m:false};
 };
 const dmove=e=>{
@@ -181,7 +185,7 @@ const dmove=e=>{
 };
 const dup=e=>{
  if(!drag||e.pointerId!==drag.id)return;const d=drag;drag=null;
- if(!d.m){if(d.src==='grab')to(at===0?1:at===1?2:1);return}
+ if(!d.m){if(d.src==='grab')to(at===0?1:at===1?2:cur==='ebenen'?0:1);return}
  // Tempo nur aus den letzten 100 ms: Wer vor dem Loslassen anhält, wirft nicht
  const now=performance.now(),hs=d.h.filter(x=>now-x[1]<100),a=hs[0],b=hs[hs.length-1],dt=hs.length>1?Math.max(.008,(b[1]-a[1])/1000):0,vel=dt?Math.max(-4000,Math.min(4000,(b[0]-a[0])/dt)):0,p=y+project(vel);
  let best=0;DET.forEach((x,i)=>{if(Math.abs(x-p)<Math.abs(DET[best]-p))best=i});to(best,vel);
@@ -190,15 +194,17 @@ const dup=e=>{
 // Am Fenster lauschen, damit auch schnelles Ziehen mit der Maus nicht abreisst
 addEventListener('pointermove',dmove);addEventListener('pointerup',dup);addEventListener('pointercancel',dup);
 $('handle').addEventListener('click',e=>{if(e.detail===0&&!desk.matches)to(at===0?1:at===1?2:0)}); // Tastatur und VoiceOver; Tipps laufen über das Ziehen
-// Inhalt scrollt erst, wenn das Menü ganz offen ist
-const lockBody=()=>{const body=$('body');body.classList.toggle('lock',!desk.matches&&at<2);body.inert=!desk.matches&&at===0};
-$('body').addEventListener('focusin',e=>{if(!desk.matches&&at===1&&e.target.matches(':focus-visible'))to(2)});
+// Ebenen scrollen bereits auf halber Höhe; andere Bereiche erst bei voller Höhe.
+const lockBody=()=>{const body=$('body');body.classList.toggle('lock',!desk.matches&&(at===0||(cur!=='ebenen'&&at<2)));body.inert=!desk.matches&&at===0};
+$('body').addEventListener('focusin',e=>{if(cur!=='ebenen'&&!desk.matches&&at===1&&e.target.matches(':focus-visible'))to(2)});
 
 // ── Bereiche ──
 let mk=null,ol=null; // gewählter Punkt und Parzellenumriss
 const TITLES={suche:'',ebenen:'Ebenen',info:'Info'};
 const show=t=>{
  cur=t;
+ sheet.dataset.pane=t;
+ $('b_layers').setAttribute('aria-expanded',String(t==='ebenen'));
  document.querySelectorAll('.pane').forEach(p=>p.hidden=p.id!=='p_'+t);
  $('hd_suche').hidden=t!=='suche';$('hd_t').hidden=t==='suche';$('stitle').textContent=TITLES[t];
  $('body').scrollTop=0;

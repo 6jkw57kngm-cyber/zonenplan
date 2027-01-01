@@ -174,6 +174,60 @@ html[data-theme=dark] .tag.ok{color:#8df0a8}html[data-theme=dark] .tag.warn{colo
 #whole summary{font-weight:650;cursor:pointer;color:var(--accent);min-height:32px}
 #whole summary:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 #whole .zcard{border-top:1px solid var(--sep);padding-top:10px}
+/* Ebenenmenü: eigenständige, neutrale Oberfläche über farbigen Karten. */
+:root,html[data-theme=light]{
+ --layer-surface:#f4f5f7;--layer-glass:rgba(244,245,247,.96);
+ --layer-card:#fff;--layer-inset:#edf0f3;--layer-line:#d9dde3;
+ --layer-muted:#515a67;--layer-active:#1459b5;--layer-selected:#dceaff;
+}
+html[data-theme=dark]{
+ --layer-surface:#202124;--layer-glass:rgba(32,33,36,.96);
+ --layer-card:#2b2d31;--layer-inset:#222428;--layer-line:#42454b;
+ --layer-muted:#b9bec7;--layer-active:#a8cbff;--layer-selected:#303e53;
+}
+#sheet[data-pane=ebenen]{
+ background:var(--layer-surface);
+ border:1px solid var(--layer-line);
+ box-shadow:0 8px 32px rgba(0,0,0,.19);
+}
+@supports ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))){
+ #sheet[data-pane=ebenen]{background:var(--layer-glass);-webkit-backdrop-filter:blur(32px);backdrop-filter:blur(32px)}
+}
+@media (prefers-reduced-transparency:reduce),(prefers-contrast:more){
+ #sheet[data-pane=ebenen]{background:var(--layer-surface);-webkit-backdrop-filter:none;backdrop-filter:none}
+}
+#sheet[data-pane=ebenen] #grab{padding:8px 16px 4px;border-bottom:1px solid var(--layer-line)}
+#sheet[data-pane=ebenen] #stitle{font-size:1.2rem;letter-spacing:-.025em;margin:0}
+#sheet[data-pane=ebenen] .x::before{background:var(--layer-inset);color:var(--layer-muted);box-shadow:inset 0 0 0 1px var(--layer-line)}
+#sheet[data-pane=ebenen] #body{
+ min-height:0;padding:12px 16px calc(env(safe-area-inset-bottom) + 18px);
+ -webkit-mask-image:none;mask-image:none;scroll-padding:12px 0;
+}
+#p_ebenen h2{font-size:.82rem;font-weight:650;color:var(--layer-muted);margin:18px 2px 8px}
+#p_ebenen>h2:first-child{margin-top:0}
+#p_ebenen #bases{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;padding:3px;background:var(--layer-inset);border:1px solid var(--layer-line);border-radius:13px}
+#p_ebenen #bases button{padding:5px 3px;min-height:44px;border-radius:9px;line-height:1.2;font-size:.79rem;color:var(--layer-muted)}
+#p_ebenen #bases button[aria-pressed=true]{background:var(--layer-selected);color:var(--layer-active);box-shadow:none;font-weight:700}
+#p_ebenen .list{border:1px solid var(--layer-line);border-radius:14px;background:var(--layer-card);padding:0 12px}
+#p_ebenen .list>*+*{border-top:1px solid var(--layer-line)}
+#p_ebenen .row{padding:9px 0;min-height:49px;font-size:.88rem;line-height:1.3;gap:10px}
+#p_ebenen .sw{width:44px;height:26px;background:var(--layer-inset);box-shadow:inset 0 0 0 1px var(--layer-line)}
+#p_ebenen .sw::after{width:22px;height:22px}
+#p_ebenen .sw:checked{background:var(--fillacc);box-shadow:none}
+#p_ebenen .sw:checked::after{transform:translateX(18px)}
+#p_ebenen .leg{margin:0 0 10px;padding:5px 10px;background:var(--layer-inset);border-radius:10px}
+#p_ebenen .lgr{gap:8px;min-height:32px;font-size:.82rem}
+#p_ebenen .lgr .sq{width:19px;height:19px;border-radius:4px}
+#p_ebenen .lgr .k{min-width:2ch;text-align:right;color:var(--layer-muted)}
+#p_ebenen .lgh{font-weight:600;color:var(--layer-muted)}
+#p_ebenen details>summary{justify-content:space-between;color:var(--layer-active);font-size:.82rem}
+#p_ebenen .opacity-card{display:flex;align-items:center;gap:12px;border:1px solid var(--layer-line);border-radius:14px;background:var(--layer-card);padding:5px 12px;min-height:50px}
+#p_ebenen #op{min-width:0;flex:1;margin:0;min-height:44px}
+#p_ebenen #opvalue{min-width:4ch;text-align:right;color:var(--layer-muted);font-size:.85rem;font-variant-numeric:tabular-nums}
+#ctl #b_layers[aria-expanded=true]{background:var(--layer-selected);color:var(--layer-active)}
+@media (max-width:899px){
+ #sheet[data-pane=ebenen] #body{max-height:calc(100% - var(--sheet-header,0px) - max(0px,var(--sheet-offset,0px)))}
+}
 /* Leaflet */
 .leaflet-control-attribution{font-size:10px!important;background:color-mix(in srgb,var(--surface) 70%,transparent)!important;color:var(--fg2)!important;border-radius:8px 0 0 0}
 .leaflet-control-attribution a{color:var(--fg2)!important}
@@ -197,7 +251,7 @@ html[data-theme=dark] .tag.ok{color:#8df0a8}html[data-theme=dark] .tag.warn{colo
 <div id="notice" class="glass" role="status" hidden><div id="ntext"></div><button class="retry" id="nretry">Nochmals versuchen</button></div>
 <div id="toast" class="glass" role="status"></div>
 <div id="ctl" class="glass">
- <button id="b_layers" aria-label="Ebenen und Legende"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/></svg></button>
+ <button id="b_layers" aria-label="Ebenen und Legende" aria-controls="p_ebenen" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/></svg></button>
  <button id="b_locate" aria-label="Mein Standort"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M21 3 3 10.5l7.5 3L13.5 21z"/></svg></button>
  <button id="b_home" aria-label="Auf Löhningen zentrieren"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg></button>
  <button id="b_zoom_in" aria-label="Karte vergrössern"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
@@ -226,14 +280,14 @@ html[data-theme=dark] .tag.ok{color:#8df0a8}html[data-theme=dark] .tag.warn{colo
   <!-- Ebenen mit Legenden -->
   <div class="pane" id="p_ebenen" hidden>
    <h2>Hintergrund</h2>
-   <div class="seg" id="bases">
+   <div class="seg" id="bases" role="group" aria-label="Hintergrundkarte">
     <button data-b="grau" aria-pressed="true">Karte grau</button>
     <button data-b="farbe" aria-pressed="false">Karte farbig</button>
     <button data-b="luft" aria-pressed="false">Luftbild</button>
    </div>
    <div id="layers"></div>
    <h2>Transparenz Zonenplan</h2>
-   <input type="range" id="op" min="0" max="80" value="30" aria-label="Transparenz Zonenplan">
+   <div class="opacity-card"><input type="range" id="op" min="0" max="80" value="30" aria-label="Transparenz Zonenplan"><output id="opvalue" for="op">30 %</output></div>
   </div>
   <!-- Info -->
   <div class="pane" id="p_info" hidden>
@@ -256,6 +310,6 @@ html[data-theme=dark] .tag.ok{color:#8df0a8}html[data-theme=dark] .tag.warn{colo
 
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script>
 <script src="quality.js"></script>
-<script src="app.js?v=20270101-2"></script>
+<script src="app.js?v=20270101-3"></script>
 </body>
 </html>

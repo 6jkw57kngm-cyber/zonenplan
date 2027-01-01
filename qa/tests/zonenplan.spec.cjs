@@ -113,3 +113,46 @@ test.describe('mobile',()=>{
   await expect(page.getByText('Parzelle 111',{exact:true})).toBeVisible();
  });
 });
+
+test.describe('Ebenenmenü',()=>{
+ test.use({viewport:{width:390,height:844},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
+ for(const colorScheme of ['light','dark']){
+  test('halbe Menühöhe: scrollen, Hintergrund und Transparenz ('+colorScheme+')',async({page})=>{
+   await page.emulateMedia({colorScheme});
+   await mocked(page);
+   const layers=page.getByRole('button',{name:'Ebenen und Legende'});
+   await layers.click();
+   await expect(layers).toHaveAttribute('aria-expanded','true');
+   await expect(page.locator('#sheet')).toHaveAttribute('data-pane','ebenen');
+   await expect(page.locator('html')).toHaveAttribute('data-theme',colorScheme);
+   await expect(page.getByText('Zonentypen im Kartenausschnitt nicht ermittelt.')).toBeVisible();
+   await expect(page.locator('#lgall')).not.toHaveAttribute('open');
+   await page.locator('#lgall summary').click();
+   await expect(page.locator('#lgall')).toHaveAttribute('open','');
+   await page.locator('#lgall summary').click();
+   const body=page.locator('#body');
+   await expect(body).not.toHaveClass(/lock/);
+   const bounds=await body.evaluate(el=>({bottom:el.getBoundingClientRect().bottom,overflow:el.scrollHeight>el.clientHeight,viewport:innerHeight}));
+   expect(bounds.bottom).toBeLessThanOrEqual(bounds.viewport+1);
+   expect(bounds.overflow).toBeTruthy();
+   await page.getByRole('button',{name:'Luftbild'}).click();
+   await expect(page.getByRole('button',{name:'Luftbild'})).toHaveAttribute('aria-pressed','true');
+   await expect(page.getByRole('button',{name:'Karte grau'})).toHaveAttribute('aria-pressed','false');
+   await page.getByRole('checkbox',{name:'Überlagerungen (Linien)'}).check();
+   await expect(page.getByRole('checkbox',{name:'Überlagerungen (Linien)'})).toBeChecked();
+   const range=page.getByRole('slider',{name:'Transparenz Zonenplan'});
+   await range.fill('55');
+   await expect(page.locator('#opvalue')).toHaveText('55 %');
+   expect(await body.evaluate(el=>el.scrollTop)).toBeGreaterThan(0);
+   const handle=page.locator('#handle');
+   await handle.press('Enter');
+   await expect.poll(()=>page.locator('#sheet').evaluate(el=>el.getBoundingClientRect().top)).toBeLessThan(100);
+   await handle.press('Enter');
+   await expect(body).toHaveJSProperty('inert',true);
+   await handle.press('Enter');
+   await expect(body).toHaveJSProperty('inert',false);
+   await page.getByRole('button',{name:'Schliessen'}).click();
+   await expect(layers).toHaveAttribute('aria-expanded','false');
+  });
+ }
+});
