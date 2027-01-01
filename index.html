@@ -120,7 +120,19 @@ h2{font-size:0.7647rem;font-weight:600;color:var(--fg2);margin:20px 4px 6px}
 .sw::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 3px 8px rgba(0,0,0,.15),0 1px 1px rgba(0,0,0,.16);transition:transform .2s var(--ease-out)}
 .sw:checked{background:#34c759}.sw:checked::after{transform:translateX(20px)}
 .sw:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-.leg{padding:0 4px 12px}
+.leg{padding:0 4px 10px}
+/* Legende als Liste: Farbfeld, Name, Code */
+.lgh{font-size:.7647rem;color:var(--fg2);margin:10px 0 2px}.lgh:first-child{margin-top:0}
+.lgr{display:flex;align-items:center;gap:12px;min-height:34px;font-size:.8824rem;line-height:1.25}
+.lgr .n{flex:1;min-width:0}.lgr .k{color:var(--fg2);font-size:.7647rem;font-variant-numeric:tabular-nums}
+.sq{flex:none;width:24px;height:24px;border-radius:7px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.18),0 0 0 1px rgba(255,255,255,.14)}
+.sq.d{box-shadow:none;outline:1.5px dashed var(--fg);outline-offset:-1px}.sq.e{background:none;box-shadow:inset 0 0 0 1.5px var(--fg2)}
+.zcard .sq{width:28px;height:28px;margin-top:1px}
+details>summary{list-style:none;display:flex;align-items:center;gap:6px;min-height:44px;color:var(--accent);font-size:.8824rem;font-weight:600;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+details>summary::-webkit-details-marker{display:none}
+details>summary::after{content:"›";display:inline-block;transform:rotate(90deg);transition:transform .2s var(--ease-out)}details[open]>summary::after{transform:rotate(-90deg)}
+summary:focus-visible{outline:3px solid var(--accent);outline-offset:2px;border-radius:6px}
+#p_ebenen>h2:first-child,#p_info>h2:first-child{margin-top:4px}
 .leg img{max-width:100%;display:block;border-radius:8px;background:#fff;padding:6px}
 .seg{display:flex;flex-wrap:wrap;background:var(--fill);border-radius:10px;padding:2px;gap:2px}
 .seg button{flex:1 1 auto;min-height:44px;border:0;background:none;border-radius:8px;font-size:0.8235rem;font-weight:500;cursor:pointer}
@@ -293,6 +305,31 @@ CAT.forEach(([id])=>{let bad=false;
   .on('load',()=>{if(!bad&&failed.delete(id))notice()}).on('remove',()=>{if(failed.delete(id))notice()});});
 $('nretry').addEventListener('click',()=>[...failed].forEach(id=>lyr[id].redraw()));
 
+// Grundnutzung nach Bundesmodell, Farben wie in der Legende des Kartendienstes [Code, Name, Farbe, gestrichelt]
+const ZT=[['Bauzonen',[[11,'Wohnzonen','#ffa602'],[12,'Arbeitszonen','#cc99ff'],[13,'Mischzonen','#f5a59f'],[14,'Zentrumszonen','#d9b399'],[15,'Zonen für öffentliche Nutzungen','#8c8c8c'],[16,'Eingeschränkte Bauzonen','#80ff34'],[17,'Tourismus- und Freizeitzonen','#ff99fe'],[18,'Verkehrszonen innerhalb der Bauzonen','#cccccc'],[19,'Weitere Bauzonen','#e0d4ff']]],
+ ['Landwirtschaft',[[21,'Allgemeine Landwirtschaftszonen','#dbffe0'],[22,'Speziallandwirtschaftszonen','#e0f294'],[23,'Rebbauzonen','#bfff66'],[29,'Weitere Landwirtschaftszonen','#bfff66',1]]],
+ ['Schutzzonen',[[31,'Schutzzonen für Lebensräume und Landschaften','#49d2a5'],[32,'Zonen für Gewässer und ihre Ufer','#98f2ff'],[39,'Weitere Schutzzonen ausserhalb der Bauzonen','#49d2a5',1]]],
+ ['Weitere',[[41,'Zonen für Kleinsiedlung','#f2cc73'],[42,'Verkehrsflächen',''],[43,'Reservezonen nach Art. 18 Abs. 2 RPG','#e6e6e6'],[44,'Wald','#4db301'],[49,'Weitere Zonen nach Art. 18 Abs. 1 RPG','#ccffff']]]];
+const ZALL=ZT.flatMap(g=>g[1]);
+const sq=z=>'<span class="sq'+(z[3]?' d':z[2]?'':' e')+'"'+(z[2]?' style="background:'+z[2]+'"':'')+' aria-hidden="true"></span>';
+const lgRow=z=>'<div class="lgr">'+sq(z)+'<span class="n">'+z[1]+'</span><span class="k">'+z[0]+'</span></div>';
+const ZLEG='<div id="lgview" aria-live="polite"></div><details id="lgall"><summary>Alle Zonentypen</summary>'+ZT.map(g=>'<div class="lgh">'+g[0]+'</div>'+g[1].map(lgRow).join('')).join('')+'</details>';
+// Welche Zonen im Kartenausschnitt vorkommen, an den Farben eines kleinen Kartenbilds erkennen. Gelingt das nicht, bleibt die ganze Liste.
+let sn=0;
+const scan=async()=>{
+ if(cur!=='ebenen'||!on('grund'))return;
+ const n=++sn,c=new AbortController(),t=setTimeout(()=>c.abort(),15000);
+ try{
+  const b=map.getBounds(),p=map.options.crs,a=p.project(b.getSouthWest()),e=p.project(b.getNorthEast()),z=map.getSize(),k=Math.min(1,900/Math.max(z.x,z.y)),W=Math.round(z.x*k),h=Math.round(z.y*k);
+  const r=await fetch(NPL+'?'+new URLSearchParams({SERVICE:'WMS',VERSION:'1.3.0',REQUEST:'GetMap',LAYERS:'grundnutzung',STYLES:'',FORMAT:'image/png',TRANSPARENT:'false',CRS:'EPSG:3857',BBOX:[a.x,a.y,e.x,e.y].join(','),WIDTH:W,HEIGHT:h}),{signal:c.signal});
+  if(!r.ok)throw new Error(r.status);
+  const im=await createImageBitmap(await r.blob()),cv=document.createElement('canvas');cv.width=W;cv.height=h;const x=cv.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0);
+  const d=x.getImageData(0,0,W,h).data,cnt=new Map();for(let i=0;i<d.length;i+=4){const q=d[i]<<16|d[i+1]<<8|d[i+2];cnt.set(q,(cnt.get(q)||0)+1)}
+  const hit=ZALL.filter(z=>{if(!z[2])return false;const v=parseInt(z[2].slice(1),16);let m=0;for(const [q,f] of cnt)if(Math.abs((q>>16)-(v>>16))<7&&Math.abs((q>>8&255)-(v>>8&255))<7&&Math.abs((q&255)-(v&255))<7)m+=f;return m>=25});
+  if(n!==sn)return;if(!hit.length)throw new Error('keine Farbe erkannt');
+  $('lgview').innerHTML='<div class="lgh">Im Kartenausschnitt erkannt</div>'+hit.map(lgRow).join('');
+ }catch(e){if(n===sn){$('lgview').innerHTML='';$('lgall').open=true}}finally{clearTimeout(t)}
+};
 // Ebenenliste: Schalter, Legende direkt unter der eingeschalteten Ebene
 const groups=[...new Set(CAT.map(c=>c[1]))];
 $('layers').innerHTML=groups.map(g=>'<h2>'+g+'</h2><div class="list">'+CAT.filter(c=>c[1]===g).map(c=>
@@ -304,12 +341,13 @@ const sync=()=>{
   on(c[0])?lyr[c[0]].addTo(map):map.removeLayer(lyr[c[0]]);
   const l=$('l_'+c[0]);if(!l)return;
   l.hidden=!on(c[0]);
-  if(on(c[0])&&!l.firstChild)l.innerHTML='<img alt="Legende '+c[2]+'" loading="lazy" src="'+legendUrl(c[3],c[4])+'"'+(c[3]===GA?' onerror="this.onerror=null;this.src=\''+legendAlt(c[4])+'\'"':'')+'>';
+  if(!on(c[0])||l.firstChild)return;
+  l.innerHTML=c[0]==='grund'?ZLEG:'<details><summary>Legende</summary><img alt="Legende '+c[2]+'" loading="lazy" src="'+legendUrl(c[3],c[4])+'"'+(c[3]===GA?' onerror="this.onerror=null;this.src=\''+legendAlt(c[4])+'\'"':'')+'></details>';
  });
  const ga=CAT.filter(c=>on(c[0])&&c[3]===GA&&c[0]!=='gem').map(c=>c[4]);
  $('galink').href='https://map.geo.admin.ch/?lang=de&swisssearch=L%C3%B6hningen'+(ga.length?'&layers='+ga.join(','):'');
 };
-$('layers').addEventListener('change',sync);sync();
+$('layers').addEventListener('change',e=>{sync();if(e.target.id==='c_grund')scan()});
 document.querySelectorAll('#bases button').forEach(b=>b.addEventListener('click',()=>{
  map.removeLayer(base);base=BASES[b.dataset.b].addTo(map);base.bringToBack();
  document.querySelectorAll('#bases button').forEach(x=>x.setAttribute('aria-pressed',x===b?'true':'false'));
@@ -319,6 +357,7 @@ $('op').addEventListener('input',e=>CAT.forEach(c=>{if(c[3]===NPL)lyr[c[0]].setO
 // ── Sheet (Federphysik nach Apple: Drawer damping 0.8, response 0.3) ──
 const sheet=$('sheet');
 let H=0,DET=[],y=0,v=0,raf=0,at=0,cur='suche';
+sync();map.on('moveend',scan);
 const layout=()=>{
  H=sheet.offsetHeight;
  // Griff und Suchfeld, dazu der Bereich des Home-Balkens
@@ -376,6 +415,7 @@ const show=t=>{
  document.querySelectorAll('.pane').forEach(p=>p.hidden=p.id!=='p_'+t);
  $('hd_suche').hidden=t!=='suche';$('hd_t').hidden=t==='suche';$('stitle').textContent=TITLES[t];
  $('body').scrollTop=0;
+ if(t==='ebenen')scan();
 };
 
 // ── Kartenknöpfe ──
@@ -542,7 +582,8 @@ async function zone(ll,n){
    const st=STAT[p.Rechtsstatus]||[p.Rechtsstatus||'',''];
    const name=p.Bezeichnung_Typ_kommunal||p.Bezeichnung_Typ_kantonal||'Unbenannt';
    const sub=[p.Bezeichnung_Typ_kommunal&&p.Bezeichnung_Typ_kantonal!==p.Bezeichnung_Typ_kommunal?p.Bezeichnung_Typ_kantonal:'',p.Bezeichnung_Hauptnutzung].filter(Boolean).join(' · ');
-   return '<div class="zcard">'+
+   const zt=big&&ZALL.find(z=>String(z[0])===String(p.Code_Hauptnutzung||'').slice(0,2));
+   return '<div class="zcard">'+(zt?sq(zt):'')+
     '<div><div class="zname"'+(big?'':' style="font-size:1rem"')+'>'+esc(name)+'</div>'+(sub?'<div class="zsub">'+esc(sub)+'</div>':'')+
     '<div class="tags">'+(st[0]?'<span class="tag '+st[1]+'">'+esc(st[0])+'</span>':'')+(p.Publiziert_ab?'<span class="tag">seit '+esc(fdate(p.Publiziert_ab))+'</span>':'')+'</div>'+
     (p.Bemerkungen?'<div class="zsub" style="margin-top:6px">'+esc(p.Bemerkungen)+'</div>':'')+'</div></div>';
