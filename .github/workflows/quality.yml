@@ -1,0 +1,56 @@
+name: Zonenplan Qualität
+on:
+  push:
+    branches: [main, 'fix/zonenplan-quality']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Syntax und Unit-Regressionen
+        run: |
+          node --check app.js
+          node --check quality.js
+          node --check theme.js
+          node --test test/zonenplan.test.cjs
+      - name: Browser-Testabhängigkeiten installieren
+        run: npm install --prefix qa --ignore-scripts --no-fund --no-audit
+      - name: Chromium installieren
+        working-directory: qa
+        run: npx playwright install --with-deps chromium
+      - name: Desktop- und Mobil-Regressionen
+        working-directory: qa
+        run: npm run test:browser
+      - name: Fehlerdiagnose
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: zonenplan-browser-diagnose
+          path: qa/test-results/
+          if-no-files-found: ignore
+  dependencies:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --prefix qa --ignore-scripts --no-fund --no-audit
+      - run: npm audit --prefix qa --audit-level=high
+  live-services:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Offizielle Webservices und CORS prüfen (netzabhängig)
+        run: node qa/live-probe.cjs
