@@ -58,6 +58,13 @@ a{color:var(--accent)}
 #badge{position:fixed;z-index:1000;top:calc(env(safe-area-inset-top) + 12px);left:calc(env(safe-area-inset-left) + 12px);
  border-radius:9999px;padding:8px 14px;font-size:15px;font-weight:600;letter-spacing:-.01em}
 
+/* Hinweis, wenn Kartenebenen nicht geladen sind */
+#notice{position:fixed;z-index:1000;top:calc(env(safe-area-inset-top) + 84px);left:calc(env(safe-area-inset-left) + 12px);max-width:min(300px,calc(100% - 84px));
+ border-radius:14px;padding:10px 14px;font-size:14px;line-height:1.35;background:var(--surface)}
+#notice[hidden]{display:none}
+.retry{display:inline-block;border:0;background:none;color:var(--accent);font-weight:600;padding:8px 0;min-height:40px;cursor:pointer}
+@media (min-width:900px){#notice{left:calc(env(safe-area-inset-left) + 414px)}}
+
 /* Sheet */
 #sheet{position:fixed;z-index:1001;left:0;right:0;bottom:0;height:94dvh;border-radius:22px 22px 0 0;
  display:flex;flex-direction:column;will-change:transform}
@@ -101,11 +108,9 @@ input[type=range]{width:100%;accent-color:var(--accent);height:32px}
  background:var(--fill);color:var(--accent);font-size:12px;font-weight:600;text-decoration:none;cursor:pointer;text-align:center;padding:6px}
 .act.pri{background:var(--accent);color:var(--on-accent)}
 .act svg{width:22px;height:22px}
-iframe{width:100%;height:230px;border:0;border-radius:12px;background:#fff}
 .zname{font-size:20px;font-weight:700;letter-spacing:-.01em;margin:2px 0 2px}
 .zsub{font-size:14px;color:var(--fg2)}
 .zcard{border-radius:14px;background:var(--fill);padding:14px 14px 12px;display:flex;gap:12px;align-items:flex-start}
-.zsw{width:14px;height:44px;border-radius:5px;flex:none;margin-top:2px}
 .tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .tag{font-size:12px;font-weight:600;padding:3px 8px;border-radius:9999px;background:var(--fill2)}
 .tag.ok{background:rgba(52,199,89,.18);color:#1f8a3b}
@@ -147,6 +152,7 @@ html[data-theme=dark] .tag.ok{color:#5be07f}html[data-theme=dark] .tag.warn{colo
 <div id="map" role="application" aria-label="Karte Löhningen"></div>
 
 <div id="badge" class="glass">Zonenplan Löhningen</div>
+<div id="notice" class="glass" role="status" hidden><div id="ntext"></div><button class="retry" id="nretry">Nochmals versuchen</button></div>
 <div id="ctl" class="glass">
  <button id="b_layers" class="press" aria-label="Ebenen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/></svg></button>
  <button id="b_locate" class="press" aria-label="Mein Standort"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M21 3 3 10.5l7.5 3L13.5 21z"/></svg></button>
@@ -180,7 +186,7 @@ html[data-theme=dark] .tag.ok{color:#5be07f}html[data-theme=dark] .tag.warn{colo
    </div>
    <div id="layers"></div>
    <h2>Transparenz Zonenplan</h2>
-   <input type="range" id="op" min="20" max="100" value="70" aria-label="Transparenz Zonenplan">
+   <input type="range" id="op" min="0" max="80" value="30" aria-label="Transparenz Zonenplan">
   </div>
   <!-- Info -->
   <div class="pane" id="p_info" hidden>
@@ -219,6 +225,14 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const desk=matchMedia('(min-width:900px)');
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+// JSON holen; Serverfehler, unerwartete Antworten und Zeitüberschreitung gelten als Fehler, nie als «nichts gefunden»
+const getList=async(url,key)=>{
+ const c=new AbortController(),t=setTimeout(()=>c.abort(),12000);
+ try{const r=await fetch(url,{signal:c.signal});if(!r.ok)throw new Error('HTTP '+r.status);
+  const j=await r.json();if(!Array.isArray(j[key]))throw new Error('Unerwartete Antwort');return j[key];
+ }finally{clearTimeout(t)}
+};
+
 // ── Karte ──
 const map=L.map('map',{zoomControl:false}).setView(HOME,16);
 map.attributionControl.setPrefix(false);
@@ -247,6 +261,17 @@ const legendUrl=(url,name)=>url===GA?'https://api3.geo.admin.ch/static/images/le
  :url+'?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetLegendGraphic&FORMAT=image/png&SLD_VERSION=1.1.0&LAYER='+name;
 const legendAlt=name=>GA+'?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetLegendGraphic&FORMAT=image/png&SLD_VERSION=1.1.0&LANG=de&LAYER='+name;
 
+// Ausgefallene Ebenen melden, sonst sähe die Karte aus, als gäbe es dort keine Zonen
+const failed=new Set();
+const notice=()=>{
+ const f=CAT.filter(c=>failed.has(c[0]));$('notice').hidden=!f.length;
+ if(f.length)$('ntext').textContent='Nicht vollständig geladen: '+f.map(c=>c[2]).join(', ')+'. Die Karte ist unvollständig.';
+};
+CAT.forEach(([id])=>{let bad=false;
+ lyr[id].on('loading',()=>{bad=false}).on('tileerror',()=>{bad=true;failed.add(id);notice()})
+  .on('load',()=>{if(!bad&&failed.delete(id))notice()}).on('remove',()=>{if(failed.delete(id))notice()});});
+$('nretry').addEventListener('click',()=>[...failed].forEach(id=>lyr[id].redraw()));
+
 // Ebenenliste: Schalter, Legende direkt unter der eingeschalteten Ebene
 const groups=[...new Set(CAT.map(c=>c[1]))];
 $('layers').innerHTML=groups.map(g=>'<h2>'+g+'</h2><div class="list">'+CAT.filter(c=>c[1]===g).map(c=>
@@ -268,7 +293,7 @@ document.querySelectorAll('#bases button').forEach(b=>b.addEventListener('click'
  map.removeLayer(base);base=BASES[b.dataset.b].addTo(map);base.bringToBack();
  document.querySelectorAll('#bases button').forEach(x=>x.setAttribute('aria-selected',x===b?'true':'false'));
 }));
-$('op').addEventListener('input',e=>CAT.forEach(c=>{if(c[3]===NPL)lyr[c[0]].setOpacity(e.target.value/100)}));
+$('op').addEventListener('input',e=>CAT.forEach(c=>{if(c[3]===NPL)lyr[c[0]].setOpacity(1-e.target.value/100)}));
 
 // ── Sheet (Federphysik nach Apple: Drawer damping 0.8, response 0.3) ──
 const sheet=$('sheet'),bar=$('tabbar');
@@ -392,20 +417,21 @@ q.addEventListener('input',()=>{
  qt=setTimeout(()=>find(s),220);
 });
 qx.addEventListener('click',e=>{e.preventDefault();q.value='';qx.style.display='none';res.innerHTML='';q.focus()});
+const SEARCH='https://api3.geo.admin.ch/rest/services/api/SearchServer?';
 async function find(s){
  const n=++qn;
  const text=/l[öo]hningen/i.test(s)?s:s+' Löhningen';
  const p=new URLSearchParams({searchText:text,type:'locations',origins:'address,parcel',sr:'4326',limit:'12'});
  try{
-  const j=await (await fetch('https://api3.geo.admin.ch/rest/services/api/SearchServer?'+p)).json();
+  const list=await getList(SEARCH+p,'results');
   if(n!==qn)return;
-  const it=(j.results||[]).map(r=>r.attrs).filter(a=>/l[öo]hningen/i.test(a.label||'')||a.origin==='parcel');
+  const it=list.map(r=>r.attrs).filter(a=>/l[öo]hningen/i.test(a.label||'')||a.origin==='parcel');
   res.innerHTML=it.length?'<div class="list">'+it.map((a,i)=>'<button class="row" data-i="'+i+'"><span class="t">'+esc((a.label||'').replace(/<[^>]+>/g,''))+
    '<small>'+(a.origin==='parcel'?'Parzelle':'Adresse')+'</small></span><span class="chev">›</span></button>').join('')+'</div>'
    :'<p class="hint">Keine Treffer in Löhningen.</p>';
   res.querySelectorAll('.row').forEach(b=>b.addEventListener('click',()=>{
    const a=it[+b.dataset.i];q.blur();res.innerHTML='';q.value=(a.label||'').replace(/<[^>]+>/g,'');
-   const ll=L.latLng(a.lat,a.lon);map.flyTo(ll,18,{duration:.6});pick(ll);
+   const ll=L.latLng(a.lat,a.lon);map.flyTo(above(ll,18),18,{duration:.6});pick(ll);
   }));
  }catch(e){if(n===qn)res.innerHTML='<p class="hint">Suche zurzeit nicht verfügbar.</p>'}
 }
@@ -418,19 +444,20 @@ const I={
  map:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg>',
  copy:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>'
 };
-let mk=null;const box=$('parcel');
+let mk=null,pn=0;const box=$('parcel');
+// Auf dem Handy verdeckt das halb offene Menü die untere Kartenhälfte: Punkt in die Mitte des freien Teils rücken
+const covered=()=>desk.matches?0:innerHeight*.52;
+const above=(ll,z)=>map.unproject(map.project(ll,z).add([0,(map.getSize().y-innerHeight+covered())/2]),z);
 function pick(ll){
- // Zone über die WMS-Abfrage
- const s=map.getSize(),bd=map.getBounds(),sw=map.options.crs.project(bd.getSouthWest()),ne=map.options.crs.project(bd.getNorthEast()),pt=map.latLngToContainerPoint(ll).round();
- const lay='grundnutzung,ueberlagernde_nutzungsplaninhalte_flaechenbezogene_festlegungen';
- const wq=new URLSearchParams({SERVICE:'WMS',VERSION:'1.3.0',REQUEST:'GetFeatureInfo',LAYERS:lay,QUERY_LAYERS:lay,CRS:'EPSG:3857',BBOX:[sw.x,sw.y,ne.x,ne.y].join(','),WIDTH:s.x,HEIGHT:s.y,I:pt.x,J:pt.y,INFO_FORMAT:'text/html',FEATURE_COUNT:10});
- zone(wq);
+ const n=++pn; // Nur die Antworten zum zuletzt gewählten Punkt anzeigen
  if(mk)map.removeLayer(mk);
  mk=L.circleMarker(ll,{radius:7,color:'#fff',weight:3,fillColor:'#d1242f',fillOpacity:1}).addTo(map);
  show('suche');slide(0);if(!desk.matches&&at!==1)to(1);
- parcel(ll);
+ zone(ll,n);parcel(ll,n);
 }
-map.on('click',e=>{q.blur();pick(e.latlng)});
+map.on('click',e=>{q.blur();pick(e.latlng);
+ if(e.containerPoint.y>innerHeight-covered()-30)map.panTo(above(e.latlng,map.getZoom()));
+});
 
 // Zone und Festlegungen als lesbare Karte statt Rohtabelle
 const STAT={inKraft:['In Kraft','ok'],laufendeAenderung:['Laufende Änderung','warn'],AenderungMitVorwirkung:['Änderung mit Vorwirkung','warn'],AenderungOhneVorwirkung:['Änderung ohne Vorwirkung','warn']};
@@ -439,12 +466,16 @@ const findUrl=o=>{if(typeof o==='string')return /^https?:\/\//.test(o)?o:'';if(o
 const pickKey=(o,re)=>{for(const k in o){if(re.test(k)&&typeof o[k]==='string'&&o[k])return o[k]}for(const k in o){if(re.test(k)&&o[k]&&typeof o[k]==='object'){const v=pickKey(o[k],/./);if(v)return v}}return ''};
 const docs=raw=>{let a=raw;if(typeof a==='string'){try{a=JSON.parse(a)}catch(e){return[]}}if(!Array.isArray(a))a=a?[a]:[];
  return a.map(d=>({url:findUrl(d),title:pickKey(d,/^titel|^title|textimweb/i)||pickKey(d,/abkuerzung/i),typ:pickKey(d,/^typ|^art/i),nr:pickKey(d,/offiziellenr/i),ab:pickKey(d,/publiziert.?ab/i)})).filter(d=>d.url)};
-async function zone(wq){
+async function zone(ll,n){
+ // Kleiner Ausschnitt um den Punkt (101 Pixel zu 0,6 m), unabhängig davon, was die Karte gerade zeigt
+ const c=map.options.crs.project(ll),h=101*.6/2,lay='grundnutzung,ueberlagernde_nutzungsplaninhalte_flaechenbezogene_festlegungen';
+ const wq=new URLSearchParams({SERVICE:'WMS',VERSION:'1.3.0',REQUEST:'GetFeatureInfo',LAYERS:lay,QUERY_LAYERS:lay,CRS:'EPSG:3857',
+  BBOX:[c.x-h,c.y-h,c.x+h,c.y+h].join(','),WIDTH:101,HEIGHT:101,I:50,J:50,INFO_FORMAT:'application/json',FEATURE_COUNT:10});
  const box=$('zcard');$('zone').hidden=false;box.innerHTML='<h2>Zone</h2><p class="hint">Wird geladen …</p>';
  try{
-  wq.set('INFO_FORMAT','application/json');
-  const j=await (await fetch(NPL+'?'+wq)).json();
-  const fs=(j.features||[]).map(f=>({layer:String(f.id||'').split('.')[0],p:f.properties||{}}));
+  const list=await getList(NPL+'?'+wq,'features');
+  if(n!==pn)return;
+  const fs=list.map(f=>({layer:String(f.id||'').split('.')[0],p:f.properties||{}}));
   const g=fs.filter(f=>f.layer.startsWith('grund')||(!f.layer&&f.p.Code_Hauptnutzung));
   const u=fs.filter(f=>f.layer.startsWith('ueber'));
   if(!fs.length){box.innerHTML='<h2>Zone</h2><p class="hint">An dieser Stelle ist keine Zone erfasst.</p>';return}
@@ -465,29 +496,39 @@ async function zone(wq){
    (dl.length?'<h2>Rechtsgrundlagen und Pläne</h2><div class="list">'+dl.map(d=>'<a class="row" target="_blank" rel="noopener" href="'+esc(d.url)+'"><span class="ic doc">'+I.doc+'</span><span class="t">'+
     esc(d.title||d.url.split('/').pop())+'<small>'+esc([d.typ,d.nr,fdate(d.ab)].filter(Boolean).join(' · '))+'</small></span><span class="chev">›</span></a>').join('')+'</div>':'');
  }catch(e){
-  wq.set('INFO_FORMAT','text/html');
-  box.innerHTML='<h2>Zone und Festlegungen</h2><iframe title="Zone und Festlegungen" src="'+esc(NPL+'?'+wq)+'"></iframe>';
+  if(n!==pn)return;
+  box.innerHTML='<h2>Zone</h2><p class="hint">Zone nicht geladen: Der Kartendienst des Kantons antwortet nicht. Das heisst nicht, dass hier keine Zone gilt.<br><button class="retry">Nochmals versuchen</button></p>';
+  box.querySelector('button').onclick=()=>zone(ll,n);
  }
 }
-async function parcel(ll){
+async function parcel(ll,n){
  const [E,N]=toLV95(ll.lat,ll.lng);
  const gaMap='https://map.geo.admin.ch/?lang=de&center='+E+','+N+'&z=12&layers=ch.kantone.cadastralwebmap-farbe';
  box.innerHTML='<p class="hint">Parzelle wird gesucht …</p>';
  const p=new URLSearchParams({geometryType:'esriGeometryPoint',geometry:E+','+N,sr:'2056',layers:'all:ch.kantone.cadastralwebmap-farbe',tolerance:'0',mapExtent:(E-50)+','+(N-50)+','+(E+50)+','+(N+50),imageDisplay:'100,100,96',returnGeometry:'false',lang:'de'});
  const none=m=>{box.innerHTML='<p class="hint">'+m+'</p><div class="acts"><a class="act" target="_blank" rel="noopener" href="'+gaMap+'">'+I.map+'Bundeskarte</a></div>'};
  try{
-  const j=await (await fetch('https://api3.geo.admin.ch/rest/services/api/MapServer/identify?'+p)).json();
-  const r=(j.results||[]).map(x=>x.attributes||x.properties||{});const a=r.find(x=>x.egris_egrid)||r[0];
+  const list=await getList('https://api3.geo.admin.ch/rest/services/api/MapServer/identify?'+p,'results');
+  if(n!==pn)return;
+  const r=list.map(x=>x.attributes||x.properties||{});const a=r.find(x=>x.egris_egrid)||r[0];
   if(!a){none('Keine Parzelle an dieser Stelle gefunden.');return}
   const eg=a.egris_egrid||'';
-  box.innerHTML='<div class="pnum">Parzelle '+esc(a.number)+'</div><div class="pmeta">E-GRID '+esc(eg)+'</div>'+
+  box.innerHTML='<div class="pnum">Parzelle '+esc(a.number)+'</div><div class="pmeta"><span id="gem"></span>E-GRID '+esc(eg)+'</div>'+
    '<div class="acts">'+
    (eg?'<a class="act pri" target="_blank" rel="noopener" href="https://oereb.geo.sh.ch/extract/pdf/?EGRID='+encodeURIComponent(eg)+'">'+I.doc+'ÖREB-Auszug</a>':'')+
    '<a class="act" target="_blank" rel="noopener" href="'+esc(a.geoportal_url||'https://map.geo.sh.ch/')+'">'+I.map+'Geoportal SH</a>'+
    (eg?'<button class="act" id="cpy">'+I.copy+'<span>E-GRID kopieren</span></button>':'<a class="act" target="_blank" rel="noopener" href="'+gaMap+'">'+I.map+'Bundeskarte</a>')+
    '</div>';
+  if(eg)commune(eg,n);
   const c=$('cpy');if(c)c.onclick=()=>navigator.clipboard.writeText(eg).then(()=>{c.lastChild.textContent='Kopiert';if(navigator.vibrate)navigator.vibrate(10)}).catch(()=>{c.lastChild.textContent=eg});
- }catch(e){none('Parzellenabfrage nicht möglich.')}
+ }catch(e){if(n===pn)none('Parzellenabfrage nicht möglich.')}
+}
+// Gemeindename zur Parzelle; fehlt er, bleibt die übrige Anzeige bestehen
+async function commune(eg,n){
+ try{
+  const a=(await getList(SEARCH+new URLSearchParams({searchText:eg,type:'locations',origins:'parcel',sr:'4326',limit:'1'}),'results'))[0]?.attrs;
+  const m=/<b>(.+?)<\/b>/.exec(a?.label||'');if(n===pn&&m)$('gem').textContent=m[1]+' · ';
+ }catch(e){}
 }
 
 // ── Start ──
