@@ -10,10 +10,11 @@
 <meta name="apple-mobile-web-app-title" content="Zonenplan">
 <title>Zonenplan Löhningen</title>
 <script>
-(function(){try{document.documentElement.dataset.theme=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}catch(e){}})();
+(function(){try{var m=matchMedia('(prefers-color-scheme: dark)'),f=function(){document.documentElement.dataset.theme=m.matches?'dark':'light'};f();m.addEventListener('change',f)}catch(e){}})();
 </script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <style>
+:root{--ease-out:cubic-bezier(.23,1,.32,1)}
 :root,html[data-theme=light]{
  color-scheme:light;
  --rim:rgba(255,255,255,.55);--rim2:rgba(255,255,255,.12);
@@ -32,12 +33,11 @@ html[data-theme=dark]{
  --accent:#a3ccff;--fillacc:#0a66d6;--on-accent:#fff;
  --fill:rgba(118,118,128,.24);--fill2:rgba(118,118,128,.38);
 }
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.pane:not([hidden]){animation:fade .2s ease!important}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 /* Textgrösse: 1rem = 17px; auf dem iPhone folgt sie der Einstellung «Textgrösse» */
 html{font-size:106.25%}
 @supports (-webkit-touch-callout:none){html{font:-apple-system-body}}
-html,body{height:100%;min-height:100vh;min-height:100lvh;margin:0;overflow:hidden;background:var(--surface);color:var(--fg)}
+html,body{height:100%;min-height:100vh;min-height:100lvh;margin:0;overflow:hidden;overscroll-behavior:none;background:var(--surface);color:var(--fg)}
 body{-webkit-text-size-adjust:100%;font:1rem/1.4 -apple-system,system-ui,"SF Pro Text","Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
 button,input{font:inherit;color:inherit}
 a{color:var(--accent)}
@@ -50,7 +50,13 @@ a{color:var(--accent)}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.glass{background:var(--surface)}}
 @media (prefers-contrast:more){:root,html[data-theme]{--ga:100%;--border:var(--fg);--fg2:var(--fg);--sep:var(--fg)}.glass{-webkit-backdrop-filter:none;backdrop-filter:none}}
 @media (prefers-reduced-transparency:reduce){.glass{background:var(--surface);-webkit-backdrop-filter:none;backdrop-filter:none}}
-.press:active{transform:scale(.96);transition:transform 90ms ease-out}
+/* Bedienelemente: Druck sofort sichtbar, weich zurück; Text der Knöpfe nicht markierbar */
+button,a,.row,.sw{touch-action:manipulation}
+button,.row,.act{user-select:none;-webkit-user-select:none}button{-webkit-touch-callout:none}
+button,.act,.row{transition:transform .16s var(--ease-out),background-color .16s ease}
+.act:active,.retry:active,#zover:active,.x:active,.seg button:active{transform:scale(.97)}
+#ctl button:active,.row:active,#zover:active{background-color:var(--fill2)}
+@media (hover:hover) and (pointer:fine){#ctl button:hover,a.row:hover,button.row:hover,label.row:hover{background-color:var(--fill)}.act:not(.pri):hover{background-color:var(--fill2)}}
 
 /* Kartenknöpfe oben rechts, wie Apple Karten */
 #ctl{position:fixed;z-index:1000;top:calc(env(safe-area-inset-top) + 12px);right:calc(env(safe-area-inset-right) + 12px);
@@ -89,14 +95,16 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-off
 .x{flex:none;width:44px;height:44px;border:0;background:none;display:grid;place-items:center;cursor:pointer;padding:0;margin:-4px -6px 0 0}
 .x::before{content:"✕";width:30px;height:30px;border-radius:50%;background:var(--fill2);display:grid;place-items:center;font-size:14px;line-height:1}
 #toast{position:fixed;z-index:1003;left:50%;top:calc(env(safe-area-inset-top) + 84px);transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px);
- border-radius:14px;padding:10px 14px;font-size:0.8824rem;line-height:1.35;background:var(--surface)}#toast:empty{display:none}
+ border-radius:14px;padding:10px 14px;font-size:0.8824rem;line-height:1.35;background:var(--surface);pointer-events:none;opacity:0;translate:0 -12px;transition:opacity .25s ease,translate .25s var(--ease-out)}
+#toast.on{opacity:1;translate:0 0;transition-duration:.4s}
+#notice{transition:opacity .4s ease,translate .4s var(--ease-out),display .4s allow-discrete}#notice[hidden]{opacity:0;translate:0 -12px}@starting-style{#notice:not([hidden]){opacity:0;translate:0 -12px}}
 #body.lock{overflow:hidden;touch-action:none}
 #body{flex:1;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
  -webkit-mask-image:linear-gradient(transparent,#000 12px);mask-image:linear-gradient(transparent,#000 12px);
  padding:10px 16px calc(env(safe-area-inset-bottom) + 28px)}
 .pane[hidden]{display:none}
-@keyframes fade{from{opacity:0}}.pane:not([hidden]){animation:fade .18s ease-out}
-.act:active,.retry:active,#zover:active,.x:active,#ctl button:active{opacity:.55}.row:active{background:var(--fill)}.act,.retry,#zover,.x,#ctl button{transition:opacity .15s}
+.pane{transition:opacity .18s var(--ease-out)}@starting-style{.pane:not([hidden]){opacity:0}}
+
 h2{font-size:0.7647rem;font-weight:600;color:var(--fg2);margin:20px 4px 6px}
 .hint{font-size:0.8824rem;color:var(--fg2);margin:8px 4px}
 .list{border-top:.5px solid var(--sep);border-bottom:.5px solid var(--sep)}
@@ -108,8 +116,8 @@ h2{font-size:0.7647rem;font-weight:600;color:var(--fg2);margin:20px 4px 6px}
 .row .ic{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;flex:none;background:var(--fillacc);color:#fff}
 .row .ic svg{width:18px;height:18px}
 .row .chev{color:var(--fg2);flex:none}
-.sw{appearance:none;-webkit-appearance:none;flex:none;width:51px;height:31px;border-radius:9999px;background:var(--fill2);position:relative;cursor:pointer;margin:0;transition:background .2s}
-.sw::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 3px 8px rgba(0,0,0,.15),0 1px 1px rgba(0,0,0,.16);transition:transform .25s cubic-bezier(.16,1,.3,1)}
+.sw{appearance:none;-webkit-appearance:none;flex:none;width:51px;height:31px;border-radius:9999px;background:var(--fill2);position:relative;cursor:pointer;margin:0;transition:background-color .2s ease}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 3px 8px rgba(0,0,0,.15),0 1px 1px rgba(0,0,0,.16);transition:transform .2s var(--ease-out)}
 .sw:checked{background:#34c759}.sw:checked::after{transform:translateX(20px)}
 .sw:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .leg{padding:0 4px 12px}
@@ -124,7 +132,7 @@ html.kb #sheet{background:color-mix(in srgb,var(--surface) 96%,transparent)}
 iframe{width:100%;height:230px;border:0;border-radius:12px;background:#fff}
 .ptop{display:flex;justify-content:space-between;align-items:flex-start}
 #zover{display:block;width:100%;border:0;background:var(--fill2);border-radius:10px;padding:10px 12px;min-height:44px;margin:8px 0 0;text-align:left;font-size:0.8235rem;font-weight:600;cursor:pointer}
-.pnum{font-size:1.6471rem;font-weight:700;letter-spacing:-.02em;line-height:1.1;margin:6px 4px 2px}
+.pnum{font-variant-numeric:tabular-nums;font-size:1.6471rem;font-weight:700;letter-spacing:-.02em;line-height:1.1;margin:6px 4px 2px}
 .pmeta{font-size:0.8235rem;color:var(--fg2);margin:0 4px 12px;font-variant-numeric:tabular-nums}
 .acts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,5.2rem),1fr));gap:8px;margin:4px 0 6px}
 .act{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:64px;border-radius:14px;border:0;
@@ -142,6 +150,10 @@ html[data-theme=dark] .tag.ok{color:#8df0a8}html[data-theme=dark] .tag.warn{colo
 .row .ic.doc{background:#5b6472}
 .src{font-size:0.7059rem;color:var(--fg2);margin:18px 4px 0;line-height:1.45}
 
+/* Platzhalter in gleicher Grösse, damit beim Laden nichts springt */
+.skel{visibility:hidden}.acts .skel-box{background:var(--fill);border-radius:14px}
+/* Weniger Bewegung: nur noch blenden, nichts verschieben oder skalieren */
+@media (prefers-reduced-motion:reduce){button:active,.act:active{transform:none!important}#toast,#notice,#notice[hidden]{translate:none}#toast{transition:opacity .25s ease}.sw::after{transition:none}@starting-style{#notice:not([hidden]){translate:none}}}
 /* Leaflet */
 .leaflet-control-attribution{font-size:10px!important;background:color-mix(in srgb,var(--surface) 70%,transparent)!important;color:var(--fg2)!important;border-radius:8px 0 0 0}
 .leaflet-control-attribution a{color:var(--fg2)!important}
@@ -164,10 +176,10 @@ html[data-theme=dark] .tag.ok{color:#8df0a8}html[data-theme=dark] .tag.warn{colo
 <div id="notice" class="glass" role="status" hidden><div id="ntext"></div><button class="retry" id="nretry">Nochmals versuchen</button></div>
 <div id="toast" class="glass" role="status"></div>
 <div id="ctl" class="glass">
- <button id="b_layers" class="press" aria-label="Ebenen und Legende"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/></svg></button>
- <button id="b_locate" class="press" aria-label="Mein Standort"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M21 3 3 10.5l7.5 3L13.5 21z"/></svg></button>
- <button id="b_home" class="press" aria-label="Auf Löhningen zentrieren"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg></button>
- <button id="b_info" class="press" aria-label="Info und Quellen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg></button>
+ <button id="b_layers" aria-label="Ebenen und Legende"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/></svg></button>
+ <button id="b_locate" aria-label="Mein Standort"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M21 3 3 10.5l7.5 3L13.5 21z"/></svg></button>
+ <button id="b_home" aria-label="Auf Löhningen zentrieren"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg></button>
+ <button id="b_info" aria-label="Info und Quellen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg></button>
 </div>
 
 <section id="sheet" class="glass" aria-label="Menü">
@@ -243,7 +255,7 @@ const getList=async(url,key)=>{
 };
 
 // ── Karte ──
-const map=L.map('map',{zoomControl:false}).setView(HOME,16);
+const map=L.map('map',{zoomControl:false,zoomAnimation:!reduce}).setView(HOME,16);
 map.attributionControl.setPrefix(false);
 if(!desk.matches)map.attributionControl.setPosition('topleft');
 const swt=id=>L.tileLayer('https://wmts.geo.admin.ch/1.0.0/'+id+'/default/current/3857/{z}/{x}/{y}.jpeg',{maxZoom:20,maxNativeZoom:19,attribution:'© swisstopo'});
@@ -374,7 +386,10 @@ $('b_layers').addEventListener('click',()=>openPane('ebenen'));
 $('b_info').addEventListener('click',()=>openPane('info'));
 $('close').addEventListener('click',closePane);
 addEventListener('keydown',e=>{if(e.key==='Escape'&&cur!=='suche')closePane()});
-let tt=0;const toast=(m,ms=6000)=>{clearTimeout(tt);$('toast').textContent=m;if(m)tt=setTimeout(()=>toast(''),ms)};
+let tt=0;const toast=(m,ms=6000)=>{
+ clearTimeout(tt);$('toast').classList.toggle('on',!!m);
+ if(m){$('toast').textContent=m;tt=setTimeout(()=>toast(''),ms)}else tt=setTimeout(()=>{$('toast').textContent=''},300); // Text erst nach dem Ausblenden leeren
+};
 $('b_home').addEventListener('click',()=>map.flyTo(HOME,16,{duration:reduce?0:.6}));
 let me=null;
 $('b_locate').addEventListener('click',()=>{
@@ -555,7 +570,7 @@ async function zone(ll,n){
 async function parcel(ll,n){
  const [E,N]=toLV95(ll.lat,ll.lng);
  const gaMap='https://map.geo.admin.ch/?lang=de&center='+E+','+N+'&z=12&layers=ch.kantone.cadastralwebmap-farbe';
- box.innerHTML='<p class="hint">Parzelle wird gesucht …</p>';
+ box.innerHTML='<div class="ptop"><div class="pnum">Parzelle …</div><span class="x skel"></span></div><div class="pmeta">Wird gesucht …</div><div class="acts" aria-hidden="true">'+['ÖREB-Auszug','Geoportal SH','E-GRID kopieren'].map(t=>'<div class="skel-box"><div class="act skel">'+I.doc+'<span>'+t+'</span></div></div>').join('')+'</div>';
  const x=ll.lng,y=ll.lat,p=new URLSearchParams({geometryType:'esriGeometryPoint',geometry:x+','+y,sr:'4326',layers:'all:ch.kantone.cadastralwebmap-farbe',tolerance:'0',mapExtent:[x-.0005,y-.0005,x+.0005,y+.0005].join(','),imageDisplay:'100,100,96',returnGeometry:'true',geometryFormat:'geojson',lang:'de'});
  const none=m=>{box.innerHTML='<p class="hint">'+m+'</p><div class="acts"><a class="act" target="_blank" rel="noopener" href="'+gaMap+'">'+I.map+'Bundeskarte</a></div>'};
  try{
@@ -574,7 +589,7 @@ async function parcel(ll,n){
    '</div>';
   $('pclear').onclick=()=>{clearSel();if(!desk.matches)to(0)};
   if(eg)commune(eg,n);
-  const c=$('cpy');if(c)c.onclick=()=>navigator.clipboard.writeText(eg).then(()=>{c.lastChild.textContent='Kopiert';if(navigator.vibrate)navigator.vibrate(10)}).catch(()=>{c.lastChild.textContent=eg});
+  const c=$('cpy');if(c)c.onclick=()=>navigator.clipboard.writeText(eg).then(()=>{c.lastChild.textContent='Kopiert';setTimeout(()=>{c.lastChild.textContent='E-GRID kopieren'},2000)}).catch(()=>{c.lastChild.textContent=eg});
  }catch(e){if(n===pn)none('Parzellenabfrage nicht möglich.')}
 }
 // Gemeindename zur Parzelle; fehlt er, bleibt die übrige Anzeige bestehen
