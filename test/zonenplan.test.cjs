@@ -69,3 +69,18 @@ test('layer error remains visible until successful load or removal',()=>{
  tracker.loading('base');tracker.loaded('base');assert.deepEqual(states.at(-1),[]);
  tracker.error('grund');tracker.remove('grund');assert.deepEqual(states.at(-1),[]);
 });
+
+test('GIS app icon assets and manifest are present at the declared sizes',()=>{
+ const root=path.join(__dirname,'..');
+ const manifest=JSON.parse(fs.readFileSync(path.join(root,'manifest.webmanifest'),'utf8'));
+ assert.equal(manifest.start_url,'./');assert.equal(manifest.scope,'./');assert.equal(manifest.display,'standalone');
+ assert.match(html,/<link rel="manifest" href="manifest\.webmanifest">/);
+ assert.match(html,/<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon\.png">/);
+ assert.match(html,/<link rel="icon" type="image\/png" sizes="32x32" href="favicon\.png">/);
+ assert.deepEqual(manifest.icons.map(icon=>icon.sizes),['192x192','512x512']);
+ for(const [file,size] of [['favicon.png',32],['apple-touch-icon.png',180],...manifest.icons.map(icon=>[icon.src,parseInt(icon.sizes,10)])]){
+  const png=fs.readFileSync(path.join(root,file));
+  assert.equal(png.subarray(0,8).toString('hex'),'89504e470d0a1a0a');
+  assert.equal(png.readUInt32BE(16),size);assert.equal(png.readUInt32BE(20),size);
+ }
+});
