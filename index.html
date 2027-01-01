@@ -73,7 +73,8 @@ a{color:var(--accent)}
 #search{display:flex;align-items:center;gap:8px;height:42px;border-radius:12px;background:var(--fill);padding:0 12px}
 #search svg{width:18px;height:18px;flex:none;color:var(--fg2)}
 #q{flex:1;border:0;background:none;outline:none;font-size:17px;min-width:0;height:100%}
-#q::-webkit-search-cancel-button{display:none}
+#q{-webkit-appearance:none;appearance:none}
+#q::-webkit-search-cancel-button,#q::-webkit-search-decoration{display:none;-webkit-appearance:none}
 #q::placeholder{color:var(--fg2)}
 #qx{border:0;background:var(--fill2);width:20px;height:20px;border-radius:50%;display:none;place-items:center;cursor:pointer;padding:0;font-size:12px;line-height:1}
 #stitle{font-size:22px;font-weight:700;letter-spacing:-.02em;margin:2px 4px 0}
@@ -496,21 +497,44 @@ map.on('click',e=>{q.blur();pick(e.latlng);
 const STAT={inKraft:['In Kraft','ok'],laufendeAenderung:['Laufende Änderung','warn'],AenderungMitVorwirkung:['Änderung mit Vorwirkung','warn'],AenderungOhneVorwirkung:['Änderung ohne Vorwirkung','warn']};
 const fdate=s=>{const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(s||'');return m?m[3]+'.'+m[2]+'.'+m[1]:''};
 const findUrl=o=>{if(typeof o==='string')return /^https?:\/\//.test(o)?o:'';if(o&&typeof o==='object'){for(const k in o){const u=findUrl(o[k]);if(u)return u}}return ''};
-const pickKey=(o,re)=>{for(const k in o){if(re.test(k)&&typeof o[k]==='string'&&o[k])return o[k]}for(const k in o){if(re.test(k)&&o[k]&&typeof o[k]==='object'){const v=pickKey(o[k],/./);if(v)return v}}return ''};
-const docs=raw=>{let a=raw;if(typeof a==='string'){try{a=JSON.parse(a)}catch(e){return[]}}if(!Array.isArray(a))a=a?[a]:[];
- return a.map(d=>({url:findUrl(d),title:pickKey(d,/^titel|^title|textimweb/i)||pickKey(d,/abkuerzung/i),typ:pickKey(d,/^typ|^art/i),nr:pickKey(d,/offiziellenr/i),ab:pickKey(d,/publiziert.?ab/i)})).filter(d=>d.url)};
+// Text aus «Titel», auch wenn er je Sprache verschachtelt ist
+const textOf=v=>{if(typeof v==='string')return v;if(!v||typeof v!=='object')return '';
+ const k=Object.keys(v).sort((x,y)=>/^(text|de|deutsch)$/i.test(y)-/^(text|de|deutsch)$/i.test(x));for(const i of k){const t=textOf(v[i]);if(t.length>2)return t}return ''};
+const pickKey=(o,re)=>{for(const k in o)if(re.test(k)){const t=textOf(o[k]);if(t&&!/^https?:/.test(t))return t}return ''};
+const docs=raw=>{let a=raw;
+ if(typeof a==='string'){try{a=JSON.parse(a)}catch(e){return (raw.match(/https?:\/\/[^"\s<>\\]+/g)||[]).map(url=>({url,title:'',typ:'',nr:'',ab:''}))}}
+ if(a&&Array.isArray(a.Dokumente))a=a.Dokumente;if(!Array.isArray(a))a=a?[a]:[];
+ return a.map(d=>({url:findUrl(d),title:pickKey(d,/^titel|^title/i)||pickKey(d,/abkuerzung/i),typ:pickKey(d,/^typ|^art/i),nr:pickKey(d,/offiziellenr/i),ab:pickKey(d,/publiziert.?ab/i)})).filter(d=>d.url)};
+// Der Kartendienst liefert nur HTML («Feld: Wert» je Zeile, Titel je Ebene fett). Daraus Objekte lesen.
+const parseInfo=html=>{
+ const t=new DOMParser().parseFromString(html.replace(/\s*[\r\n]+\s*/g,' ').replace(/<(b|strong|th|dt|h\d)\b[^>]*>/gi,'\n\u0001').replace(/<br\b[^>]*>|<\/(p|div|tr|li|h\d|table|dd)>/gi,'\n'),'text/html').body.textContent;
+ const out=[];let f=null,key='',layer='';
+ const add=()=>{f={layer,p:{}};out.push(f)};
+ for(const line of t.split('\n')){
+  const bold=line.includes('\u0001'),l=line.replace(/\u0001/g,'').replace(/\u00a0/g,' ').trim();if(!l)continue;
+  const m=/^([A-Za-zÄÖÜäöü][\wÄÖÜäöü]*)\s*:(?!\/\/)\s*(.*)$/.exec(l);
+  if(m){if(!f||m[1] in f.p)add();key=m[1];f.p[key]=m[2]}
+  else if(bold||!f){layer=l;f=null;key=''}
+  else f.p[key]+=' '+l;
+ }
+ // Grundnutzung oder Überlagerung: massgebend ist der Code der Hauptnutzung des Bundes (unter 50 = Grundnutzung), sonst der Titel
+ out.forEach(f=>{const c=/^\d{2}/.exec(f.p.Code_Hauptnutzung||'');f.grund=c?+c[0]<50:/^grundnutzung/i.test(f.layer)});
+ return {list:out,empty:!t.trim()||/no results|keine (treffer|ergebnisse|resultate)/i.test(t)};
+};
 async function zone(ll,n){
  // Kleiner Ausschnitt um den Punkt (101 Pixel zu 0,6 m), unabhängig davon, was die Karte gerade zeigt
  const c=map.options.crs.project(ll),h=101*.6/2,lay='grundnutzung,ueberlagernde_nutzungsplaninhalte_flaechenbezogene_festlegungen';
  const wq=new URLSearchParams({SERVICE:'WMS',VERSION:'1.3.0',REQUEST:'GetFeatureInfo',LAYERS:lay,QUERY_LAYERS:lay,CRS:'EPSG:3857',
-  BBOX:[c.x-h,c.y-h,c.x+h,c.y+h].join(','),WIDTH:101,HEIGHT:101,I:50,J:50,INFO_FORMAT:'application/json',FEATURE_COUNT:10});
+  BBOX:[c.x-h,c.y-h,c.x+h,c.y+h].join(','),WIDTH:101,HEIGHT:101,I:50,J:50,INFO_FORMAT:'text/html',FEATURE_COUNT:10});
+ let html='';
  const box=$('zcard');$('zone').hidden=false;box.innerHTML='<h2>Zone</h2><p class="hint">Wird geladen …</p>';
  try{
-  const list=await getList(NPL+'?'+wq,'features');
+  html=await get(NPL+'?'+wq);
   if(n!==pn)return;
-  const fs=list.map(f=>({layer:String(f.id||'').split('.')[0],p:f.properties||{}}));
-  const g=fs.filter(f=>f.layer.startsWith('grund')||(!f.layer&&f.p.Code_Hauptnutzung));
-  const u=fs.filter(f=>f.layer.startsWith('ueber'));
+  if(/<ServiceException/i.test(html)){const x=html;html='';throw new Error('Meldung des Kartendienstes: '+x.replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim().slice(0,110))}
+  const {list,empty}=parseInfo(html),fs=list.filter(f=>f.p.Bezeichnung_Typ_kommunal||f.p.Bezeichnung_Typ_kantonal);
+  if(!fs.length&&!empty)throw new Error('unerwartete Antwort');
+  const g=fs.filter(f=>f.grund),u=fs.filter(f=>!f.grund);
   if(!fs.length){box.innerHTML='<h2>Zone</h2><p class="hint">An dieser Stelle ist keine Zone erfasst.</p>';return}
   const seen=new Set(),dl=[];
   fs.forEach(f=>docs(f.p.Dokument||f.p.Dokumente).forEach(d=>{if(!seen.has(d.url)){seen.add(d.url);dl.push(d)}}));
@@ -533,10 +557,9 @@ async function zone(ll,n){
   box.innerHTML='<h2>Zone</h2><p class="hint">Zone nicht geladen. Das heisst nicht, dass hier keine Zone gilt.<br><button class="retry">Nochmals versuchen</button></p><div></div><p class="src">Grund: '+esc(e.message)+'</p>';
   box.querySelector('button').onclick=()=>zone(ll,n);
   // Ersatz: Tabelle des Kantons unverändert zeigen. Blockiert der Browser die Abfrage, geht das nur direkt im Rahmen.
-  wq.set('INFO_FORMAT','text/html');const url=NPL+'?'+wq,f=document.createElement('iframe');f.title='Tabelle des Kantons';
-  if(e.blocked)f.src=url;
-  else{f.setAttribute('sandbox','');try{f.srcdoc=await get(url)}catch(_){return}}
-  if(n===pn)box.querySelector('div').replaceChildren(f);
+  const f=document.createElement('iframe');f.title='Tabelle des Kantons';
+  if(e.blocked)f.src=NPL+'?'+wq;else if(html){f.setAttribute('sandbox','');f.srcdoc=html}else return;
+  box.querySelector('div').replaceChildren(f);
  }
 }
 async function parcel(ll,n){
