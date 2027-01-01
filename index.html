@@ -19,22 +19,20 @@
  --rim:rgba(255,255,255,.55);--rim2:rgba(255,255,255,.12);
  --border:rgba(30,33,45,.12);
  --surface:#f6f7f9;--shadow:0 12px 32px rgba(20,22,30,.16),0 4px 10px rgba(20,22,30,.07);
- --ga:86%;--fg:#1c1f27;--fg2:rgba(28,31,39,.76);--sep:rgba(28,31,39,.12);
- --accent:#0a55b4;--fillacc:#0a66d6;--on-accent:#fff;
+ --ga:72%;--grip:rgba(28,31,39,.3);--fg:#1c1f27;--fg2:rgba(28,31,39,.86);--sep:rgba(28,31,39,.12);
+ --accent:#08479a;--fillacc:#0a66d6;--on-accent:#fff;
  --fill:rgba(118,118,128,.12);--fill2:rgba(118,118,128,.22);
- --lens:linear-gradient(180deg,rgba(255,255,255,.6),rgba(255,255,255,.3));
 }
 html[data-theme=dark]{
  color-scheme:dark;
  --rim:rgba(255,255,255,.45);--rim2:rgba(255,255,255,.1);
  --border:rgba(255,255,255,.1);
  --surface:#16161b;--shadow:0 16px 40px rgba(0,0,0,.55),0 4px 12px rgba(0,0,0,.35);
- --ga:88%;--fg:#f2f2f5;--fg2:rgba(242,242,245,.76);--sep:rgba(255,255,255,.12);
- --accent:#85bcff;--fillacc:#0a66d6;--on-accent:#fff;
+ --ga:78%;--grip:rgba(242,242,245,.4);--fg:#f2f2f5;--fg2:rgba(242,242,245,.86);--sep:rgba(255,255,255,.12);
+ --accent:#a3ccff;--fillacc:#0a66d6;--on-accent:#fff;
  --fill:rgba(118,118,128,.24);--fill2:rgba(118,118,128,.38);
- --lens:linear-gradient(180deg,rgba(255,255,255,.2),rgba(255,255,255,.07));
 }
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.pane:not([hidden]){animation:fade .2s ease!important}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;min-height:100vh;min-height:100lvh;margin:0;overflow:hidden;background:var(--surface);color:var(--fg);
  font:17px/1.4 -apple-system,system-ui,"SF Pro Text","Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
@@ -46,6 +44,8 @@ a{color:var(--accent)}
 .glass{background:color-mix(in srgb,var(--surface) var(--ga),transparent);border:1px solid var(--border);
  box-shadow:var(--shadow),inset 0 1px 0 var(--rim),inset 0 0 0 1px var(--rim2);
  -webkit-backdrop-filter:blur(26px) saturate(170%);backdrop-filter:blur(26px) saturate(170%)}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.glass{background:var(--surface)}}
+@media (prefers-contrast:more){:root,html[data-theme]{--ga:100%;--border:var(--fg);--fg2:var(--fg);--sep:var(--fg)}.glass{-webkit-backdrop-filter:none;backdrop-filter:none}}
 @media (prefers-reduced-transparency:reduce){.glass{background:var(--surface);-webkit-backdrop-filter:none;backdrop-filter:none}}
 .press:active{transform:scale(.96);transition:transform 90ms ease-out}
 
@@ -68,8 +68,9 @@ a{color:var(--accent)}
 /* Sheet */
 #sheet{position:fixed;z-index:1001;left:0;right:0;bottom:0;height:94dvh;border-radius:22px 22px 0 0;
  display:flex;flex-direction:column;will-change:transform}
-#grab{flex:none;padding:7px 16px 10px;touch-action:none;cursor:grab}
-#grab .h{width:38px;height:5px;border-radius:3px;background:var(--fill2);margin:0 auto 10px}
+#grab{user-select:none;-webkit-user-select:none;flex:none;padding:7px 16px 10px;touch-action:none;cursor:grab}
+#grab .h{display:block;border:0;padding:0;width:38px;height:5px;border-radius:3px;background:var(--grip);margin:0 auto 10px;cursor:inherit;position:relative}
+#grab .h::after{content:"";position:absolute;inset:-7px -40px -10px}
 #search{display:flex;align-items:center;gap:8px;height:44px;border-radius:12px;background:var(--fill);padding:0 12px}
 #search:focus-within{outline:2px solid var(--accent);outline-offset:0}
 button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
@@ -86,17 +87,17 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-off
 .x::before{content:"✕";width:30px;height:30px;border-radius:50%;background:var(--fill2);display:grid;place-items:center;font-size:14px}
 #toast{position:fixed;z-index:1003;left:50%;top:calc(env(safe-area-inset-top) + 84px);transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px);
  border-radius:14px;padding:10px 14px;font-size:15px;line-height:1.35;background:var(--surface)}#toast:empty{display:none}
-/* Menü ohne Tab-Leiste */
-.nn-only{display:none!important}html.nn .nn-only{display:grid!important}html.nn .tab-only,html.nn #tabbar{display:none}
-html.nn #body{padding-bottom:calc(env(safe-area-inset-bottom) + 28px)}
 #body.lock{overflow:hidden;touch-action:none}
 #body{flex:1;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
- padding:4px 16px calc(env(safe-area-inset-bottom) + 110px)}
+ -webkit-mask-image:linear-gradient(transparent,#000 12px);mask-image:linear-gradient(transparent,#000 12px);
+ padding:10px 16px calc(env(safe-area-inset-bottom) + 28px)}
 .pane[hidden]{display:none}
+@keyframes fade{from{opacity:0}}.pane:not([hidden]){animation:fade .18s ease-out}
+.act:active,.retry:active,#zover:active,.x:active,#ctl button:active{opacity:.55}.row:active{background:var(--fill)}.act,.retry,#zover,.x,#ctl button{transition:opacity .15s}
 h2{font-size:13px;font-weight:600;color:var(--fg2);margin:20px 4px 6px}
 .hint{font-size:15px;color:var(--fg2);margin:8px 4px}
-.list{border-radius:12px;background:var(--fill);overflow:hidden}
-.row{display:flex;align-items:center;gap:12px;min-height:48px;padding:10px 14px;font-size:16px;cursor:pointer;width:100%;border:0;background:none;text-align:left;text-decoration:none;color:var(--fg)}
+.list{border-top:.5px solid var(--sep);border-bottom:.5px solid var(--sep)}
+.row{display:flex;align-items:center;gap:12px;min-height:48px;padding:10px 4px;font-size:16px;cursor:pointer;width:100%;border:0;background:none;text-align:left;text-decoration:none;color:var(--fg)}
 .list>*+*{border-top:.5px solid var(--sep)}
 .row .t{flex:1;min-width:0}
 .row .t small{display:block;font-size:13px;color:var(--fg2)}
@@ -107,15 +108,14 @@ h2{font-size:13px;font-weight:600;color:var(--fg2);margin:20px 4px 6px}
 .sw::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 3px 8px rgba(0,0,0,.15),0 1px 1px rgba(0,0,0,.16);transition:transform .25s cubic-bezier(.16,1,.3,1)}
 .sw:checked{background:#34c759}.sw:checked::after{transform:translateX(20px)}
 .sw:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-.leg{padding:0 14px 12px}
+.leg{padding:0 4px 12px}
 .leg img{max-width:100%;display:block;border-radius:8px;background:#fff;padding:6px}
 .seg{display:flex;background:var(--fill);border-radius:10px;padding:2px;gap:2px}
 .seg button{flex:1;min-height:44px;border:0;background:none;border-radius:8px;font-size:14px;font-weight:500;cursor:pointer}
 .seg button[aria-pressed=true]{background:var(--surface);box-shadow:0 1px 4px rgba(0,0,0,.14);font-weight:600}
 input[type=range]{width:100%;accent-color:var(--accent);height:32px}
-/* Suche mit offener Tastatur: ruhiger Hintergrund, keine Tab-Leiste über den Treffern */
+/* Suche mit offener Tastatur: ruhiger Hintergrund */
 html.kb #sheet{background:color-mix(in srgb,var(--surface) 96%,transparent)}
-html.kb #tabbar{visibility:hidden}
 /* Parzellen-Karte */
 iframe{width:100%;height:230px;border:0;border-radius:12px;background:#fff}
 .ptop{display:flex;justify-content:space-between;align-items:flex-start}
@@ -129,28 +129,14 @@ iframe{width:100%;height:230px;border:0;border-radius:12px;background:#fff}
 .act svg{width:22px;height:22px}
 .zname{font-size:20px;font-weight:700;letter-spacing:-.01em;margin:2px 0 2px}
 .zsub{font-size:14px;color:var(--fg2)}
-.zcard{border-radius:14px;background:var(--fill);padding:14px 14px 12px;display:flex;gap:12px;align-items:flex-start}
+.zcard{padding:4px 4px 6px;display:flex;gap:12px;align-items:flex-start}
 .tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-.tag{font-size:12px;font-weight:600;padding:3px 8px;border-radius:9999px;background:var(--fill2)}
-.tag.ok{background:rgba(52,199,89,.18);color:#0d5222}
+.tag{letter-spacing:.01em;font-size:12px;font-weight:600;padding:3px 8px;border-radius:9999px;background:var(--fill2)}
+.tag.ok{background:rgba(52,199,89,.18);color:#0a431b}
 .tag.warn{background:rgba(255,159,10,.2);color:#6b3500}
-html[data-theme=dark] .tag.ok{color:#5be07f}html[data-theme=dark] .tag.warn{color:#ffb340}
+html[data-theme=dark] .tag.ok{color:#8df0a8}html[data-theme=dark] .tag.warn{color:#ffcf85}
 .row .ic.doc{background:#5b6472}
 .src{font-size:12px;color:var(--fg2);margin:18px 4px 0;line-height:1.45}
-
-/* Liquid-Glass-Tab-Leiste mit Schieberegler */
-#tabbar{position:fixed;z-index:1002;left:50%;bottom:calc(env(safe-area-inset-bottom) + 12px);transform:translateX(-50%);
- width:min(320px,calc(100% - 48px));display:flex;padding:4px;border-radius:9999px;touch-action:none;user-select:none;-webkit-user-select:none;
- background:color-mix(in srgb,var(--surface) 92%,transparent)}
-#tabbar button{flex:1;position:relative;z-index:1;border:0;background:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
- min-height:54px;font-size:11px;font-weight:600;cursor:pointer;transition:color .2s}
-#tabbar button svg{width:24px;height:24px}
-#tabbar button[aria-selected=true]{color:var(--accent)}
-#thumb{position:absolute;z-index:0;top:4px;bottom:4px;left:4px;border-radius:9999px;background:var(--lens);
- box-shadow:0 4px 14px rgba(0,0,0,.14),inset 0 1px 0 rgba(255,255,255,.8),inset 0 0 0 1px rgba(255,255,255,.3);
- -webkit-backdrop-filter:blur(2px) saturate(180%);backdrop-filter:blur(2px) saturate(180%);
- transition:scale .25s cubic-bezier(.16,1,.3,1);will-change:transform}
-#thumb.lift{scale:1.12 1.18}
 
 /* Leaflet */
 .leaflet-control-attribution{font-size:10px!important;background:color-mix(in srgb,var(--surface) 70%,transparent)!important;color:var(--fg2)!important;border-radius:8px 0 0 0}
@@ -162,9 +148,7 @@ html[data-theme=dark] .tag.ok{color:#5be07f}html[data-theme=dark] .tag.warn{colo
 @media (min-width:900px){
  #sheet{left:calc(env(safe-area-inset-left) + 12px);right:auto;top:64px;bottom:12px;width:390px;height:auto;border-radius:20px;transform:none!important}
  #grab{cursor:default}#grab .h{display:none}
- #tabbar{left:calc(12px + 195px)}
- #sheet{padding-bottom:82px}#body{padding-bottom:16px}
- html.nn #sheet{padding-bottom:0}html.nn #body{padding-bottom:20px}
+ #body{padding-bottom:20px}
  #toast{left:calc(50% + 200px)}
 }
 </style>
@@ -179,28 +163,28 @@ html[data-theme=dark] .tag.ok{color:#5be07f}html[data-theme=dark] .tag.warn{colo
  <button id="b_layers" class="press" aria-label="Ebenen und Legende"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/></svg></button>
  <button id="b_locate" class="press" aria-label="Mein Standort"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M21 3 3 10.5l7.5 3L13.5 21z"/></svg></button>
  <button id="b_home" class="press" aria-label="Auf Löhningen zentrieren"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg></button>
- <button id="b_info" class="press nn-only" aria-label="Info und Quellen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg></button>
+ <button id="b_info" class="press" aria-label="Info und Quellen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg></button>
 </div>
 
 <section id="sheet" class="glass" aria-label="Menü">
  <div id="grab">
-  <div class="h"></div>
+  <button class="h" id="handle" aria-label="Menü vergrössern oder verkleinern" aria-expanded="false"></button>
   <div id="hd_suche">
    <label id="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
     <input id="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="Adresse oder Parzellennummer" aria-label="Adresse oder Parzellennummer suchen">
     <button id="qx" aria-label="Suche löschen">✕</button></label>
   </div>
-  <div id="hd_t" hidden><div id="stitle"></div><button id="close" class="x nn-only" aria-label="Schliessen"></button></div>
+  <div id="hd_t" hidden><div id="stitle"></div><button id="close" class="x" aria-label="Schliessen"></button></div>
  </div>
  <div id="body">
   <!-- Suche & Parzelle -->
-  <div class="pane" role="tabpanel" aria-labelledby="t_suche" id="p_suche">
+  <div class="pane" id="p_suche">
    <div id="results"></div>
    <div id="parcel" aria-live="polite"><p class="hint">Suche eine Adresse oder Parzelle – oder tippe direkt in die Karte.</p></div>
    <div id="zone" hidden><div id="zcard"></div></div>
   </div>
   <!-- Ebenen mit Legenden -->
-  <div class="pane" role="tabpanel" aria-labelledby="t_ebenen" id="p_ebenen" hidden>
+  <div class="pane" id="p_ebenen" hidden>
    <h2>Hintergrund</h2>
    <div class="seg" id="bases">
     <button data-b="grau" aria-pressed="true">Karte grau</button>
@@ -212,7 +196,7 @@ html[data-theme=dark] .tag.ok{color:#5be07f}html[data-theme=dark] .tag.warn{colo
    <input type="range" id="op" min="0" max="80" value="30" aria-label="Transparenz Zonenplan">
   </div>
   <!-- Info -->
-  <div class="pane" role="tabpanel" aria-labelledby="t_info" id="p_info" hidden>
+  <div class="pane" id="p_info" hidden>
    <h2>Amtliche Quellen</h2>
    <div class="list">
     <a class="row" target="_blank" rel="noopener" href="https://map.geo.sh.ch/"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/></svg></span><span class="t">Geoportal Schaffhausen<small>ÖREB-Kataster, Zonenplan, Vermessung</small></span><span class="chev">›</span></a>
@@ -222,19 +206,11 @@ html[data-theme=dark] .tag.ok{color:#5be07f}html[data-theme=dark] .tag.warn{colo
    <div class="list">
     <div class="row"><span class="t">Parzelle antippen<small>Nummer, E-GRID, ÖREB-Auszug und Zone</small></span></div>
     <div class="row"><span class="t">Menü ziehen<small>Am Griff nach oben oder unten</small></span></div>
-    <div class="row tab-only"><span class="t">Tab-Leiste<small>Antippen oder die Glas-Linse seitwärts schieben</small></span></div>
    </div>
    <p class="src">Ohne Rechtsverbindlichkeit. Massgebend sind der genehmigte Zonenplan der Gemeinde und der amtliche ÖREB-Auszug. Daten: Kanton Schaffhausen via geodienste.ch; BFS, BAFU, swisstopo via geo.admin.ch.</p>
   </div>
  </div>
 </section>
-
-<nav id="tabbar" class="glass" role="tablist" aria-label="Menü">
- <div id="thumb" aria-hidden="true"></div>
- <button role="tab" id="t_suche" aria-controls="p_suche" data-t="suche" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg><span>Parzelle</span></button>
- <button role="tab" id="t_ebenen" aria-controls="p_ebenen" data-t="ebenen" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/></svg><span>Ebenen</span></button>
- <button role="tab" id="t_info" aria-controls="p_info" data-t="info" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg><span>Info</span></button>
-</nav>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
@@ -325,33 +301,36 @@ document.querySelectorAll('#bases button').forEach(b=>b.addEventListener('click'
 $('op').addEventListener('input',e=>CAT.forEach(c=>{if(c[3]===NPL)lyr[c[0]].setOpacity(1-e.target.value/100)}));
 
 // ── Sheet (Federphysik nach Apple: Drawer damping 0.8, response 0.3) ──
-const sheet=$('sheet'),bar=$('tabbar');
-const nn=new URLSearchParams(location.search).get('menu')==='neu';document.documentElement.classList.toggle('nn',nn);
+const sheet=$('sheet');
 let H=0,DET=[],y=0,v=0,raf=0,at=0,cur='suche';
 const layout=()=>{
  H=sheet.offsetHeight;
- const peek=nn?$('grab').offsetHeight+18+Math.max(0,parseFloat(getComputedStyle($('body')).paddingBottom)-28||0):bar.offsetHeight+parseFloat(getComputedStyle(bar).bottom)+86; // Griff + Suchfeld über der Tab-Leiste
+ // Griff und Suchfeld, dazu der Bereich des Home-Balkens
+ const peek=$('grab').offsetHeight+18+Math.max(0,parseFloat(getComputedStyle($('body')).paddingBottom)-28||0);
  DET=[Math.max(0,H-peek),Math.max(0,H-innerHeight*.52),0];
 };
 const set=n=>{y=n;sheet.style.transform='translate3d(0,'+n+'px,0)'};
-const spring=(target,vel=0,damping=.8,response=.3)=>{
+// Ohne Schwung kritisch gedämpft (kein Nachfedern), nach einem Wurf leicht federnd. Beim Umlenken bleibt das aktuelle Tempo erhalten.
+const spring=(target,vel=v,damping=1,response=.35)=>{
  cancelAnimationFrame(raf);
- if(reduce||desk.matches){set(target);return}
- const k=(2*Math.PI/response)**2,c=4*Math.PI*damping/response;v=vel;let last=performance.now();
- const step=t=>{const dt=Math.min(.032,(t-last)/1000);last=t;v+=(-k*(y-target)-c*v)*dt;set(y+v*dt);
-  if(Math.abs(v)<5&&Math.abs(y-target)<.5){set(target);v=0;return}raf=requestAnimationFrame(step)};
+ if(reduce||desk.matches){v=0;set(target);return}
+ const k=(2*Math.PI/response)**2,c=4*Math.PI*damping/response;v=vel;let last=0;
+ const step=t=>{
+  let dt=last?Math.min(.05,Math.max(0,(t-last)/1000)):1/60;last=t;let p=y;
+  for(;dt>0;dt-=.004){const h=Math.min(dt,.004);v+=(-k*(p-target)-c*v)*h;p+=v*h}
+  set(p);if(Math.abs(v)<5&&Math.abs(y-target)<.5){set(target);v=0;return}raf=requestAnimationFrame(step)};
  raf=requestAnimationFrame(step);
 };
-const to=(i,vel=0)=>{at=i;spring(DET[i],vel);lockBody()};
+const to=(i,vel)=>{at=i;$('handle').setAttribute('aria-expanded',i>0);vel===undefined?spring(DET[i]):spring(DET[i],vel,Math.abs(vel)>200?.8:1,.3);lockBody()};
 const rubber=(o,d,c=.55)=>(o*d*c)/(d+c*Math.abs(o));
 const project=(vel,d=.998)=>(vel/1000)*d/(1-d);
 let drag=null;
 // Ziehen am Griff jederzeit; auf dem Inhalt, solange das Menü nicht ganz offen ist (wie Apple Karten)
 const dstart=(e,src)=>{
  if(desk.matches||drag)return;
- if(src==='grab'&&e.target.closest('input,button'))return;
+ if(src==='grab'&&e.target.closest('#search,#close'))return;
  if(src==='body'&&(at===2||e.target.closest('input[type=range],.seg')))return;
- cancelAnimationFrame(raf);drag={id:e.pointerId,el:e.currentTarget,src,s:e.clientY,y0:y,h:[[e.clientY,performance.now()]],m:false};
+ cancelAnimationFrame(raf);v=0;drag={id:e.pointerId,el:e.currentTarget,src,s:e.clientY,y0:y,h:[[e.clientY,performance.now()]],m:false};
 };
 const dmove=e=>{
  if(!drag||e.pointerId!==drag.id)return;const dy=e.clientY-drag.s;
@@ -362,12 +341,14 @@ const dmove=e=>{
 const dup=e=>{
  if(!drag||e.pointerId!==drag.id)return;const d=drag;drag=null;
  if(!d.m){if(d.src==='grab')to(at===0?1:at===1?2:1);return}
- const a=d.h[0],b=d.h[d.h.length-1],dt=(b[1]-a[1])/1000,vel=dt>0?(b[0]-a[0])/dt:0,p=y+project(vel);
+ // Tempo nur aus den letzten 100 ms: Wer vor dem Loslassen anhält, wirft nicht
+ const now=performance.now(),hs=d.h.filter(x=>now-x[1]<100),a=hs[0],b=hs[hs.length-1],dt=hs.length>1?Math.max(.008,(b[1]-a[1])/1000):0,vel=dt?Math.max(-4000,Math.min(4000,(b[0]-a[0])/dt)):0,p=y+project(vel);
  let best=0;DET.forEach((x,i)=>{if(Math.abs(x-p)<Math.abs(DET[best]-p))best=i});to(best,vel);
 };
-['grab','body'].forEach(id=>{const el=$(id);
- el.addEventListener('pointerdown',e=>dstart(e,id));el.addEventListener('pointermove',dmove);
- el.addEventListener('pointerup',dup);el.addEventListener('pointercancel',dup);});
+['grab','body'].forEach(id=>$(id).addEventListener('pointerdown',e=>dstart(e,id)));
+// Am Fenster lauschen, damit auch schnelles Ziehen mit der Maus nicht abreisst
+addEventListener('pointermove',dmove);addEventListener('pointerup',dup);addEventListener('pointercancel',dup);
+$('handle').addEventListener('click',e=>{if(e.detail===0&&!desk.matches)to(at===0?1:at===1?2:0)}); // Tastatur und VoiceOver; Tipps laufen über das Ziehen
 // Inhalt scrollt erst, wenn das Menü ganz offen ist
 const lockBody=()=>$('body').classList.toggle('lock',!desk.matches&&at<2);
 
@@ -378,66 +359,17 @@ const show=t=>{
  cur=t;
  document.querySelectorAll('.pane').forEach(p=>p.hidden=p.id!=='p_'+t);
  $('hd_suche').hidden=t!=='suche';$('hd_t').hidden=t==='suche';$('stitle').textContent=TITLES[t];
- tabs.forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t?'true':'false'));
  $('body').scrollTop=0;
 };
-
-// ── Liquid-Glass-Schieberegler ──
-const thumb=$('thumb'),tabs=[...bar.querySelectorAll('button')],KEYS=tabs.map(b=>b.dataset.t);
-let tw=0,tx=0,tv=0,traf=0;
-const tlayout=()=>{tw=(bar.clientWidth-8)/3;thumb.style.width=tw+'px'};
-const tset=x=>{tx=x;thumb.style.transform='translate3d('+x+'px,0,0)'};
-const slide=i=>{
- cancelAnimationFrame(traf);const target=i*tw;if(reduce){tset(target);return}
- const k=(2*Math.PI/.35)**2,c=4*Math.PI*.8/.35;let last=performance.now();
- const step=t=>{const dt=Math.min(.032,(t-last)/1000);last=t;tv+=(-k*(tx-target)-c*tv)*dt;tset(tx+tv*dt);
-  if(Math.abs(tv)<5&&Math.abs(tx-target)<.5){tset(target);tv=0;return}traf=requestAnimationFrame(step)};
- traf=requestAnimationFrame(step);
-};
-const choose=(i,fromDrag)=>{
- const t=KEYS[i];
- if(!fromDrag&&t===cur&&at>0&&!desk.matches){to(0);return}
- show(t);slide(i);if(!desk.matches&&at===0)to(1);
-};
-let td=null;
-bar.addEventListener('pointerdown',e=>{
- cancelAnimationFrame(traf);bar.setPointerCapture(e.pointerId);
- td={id:e.pointerId,x0:e.clientX,left:bar.getBoundingClientRect().left+4,m:false,h:[[e.clientX,performance.now()]]};
-});
-bar.addEventListener('pointermove',e=>{
- if(!td||e.pointerId!==td.id)return;
- if(!td.m&&Math.abs(e.clientX-td.x0)<8)return;
- if(!td.m){td.m=true;thumb.classList.add('lift');tv=0}
- const max=2*tw;let x=e.clientX-td.left-tw/2;
- if(x<0)x=-rubber(-x,tw);else if(x>max)x=max+rubber(x-max,tw);
- tset(x);const i=Math.max(0,Math.min(2,Math.round(x/tw)));tabs.forEach((b,j)=>b.setAttribute('aria-selected',j===i?'true':'false'));
- td.h.push([e.clientX,performance.now()]);if(td.h.length>6)td.h.shift();
-});
-const tup=e=>{
- if(!td||e.pointerId!==td.id)return;const d=td;td=null;thumb.classList.remove('lift');
- if(!d.m){choose(Math.max(0,Math.min(2,Math.floor((e.clientX-d.left)/tw))));return}
- const a=d.h[0],b=d.h[d.h.length-1],dt=(b[1]-a[1])/1000,vel=dt>0?(b[0]-a[0])/dt:0;
- tv=vel;choose(Math.max(0,Math.min(2,Math.round((tx+project(vel,.99))/tw))),true);
-};
-bar.addEventListener('pointerup',tup);bar.addEventListener('pointercancel',tup);
-// Klick ohne Zeigerereignisse (z. B. VoiceOver); normale Tipps sind oben schon verarbeitet
-let tapped=-1e9;bar.addEventListener('pointerup',()=>{tapped=performance.now()});
-tabs.forEach((b,i)=>b.addEventListener('click',()=>{if(performance.now()-tapped>600)choose(i)}));
-bar.addEventListener('keydown',e=>{
- const i=KEYS.indexOf(cur);
- if(e.key==='ArrowRight'&&i<2){e.preventDefault();choose(i+1,true);tabs[i+1].focus()}
- if(e.key==='ArrowLeft'&&i>0){e.preventDefault();choose(i-1,true);tabs[i-1].focus()}
- if(e.key==='Enter'||e.key===' '){const j=tabs.indexOf(document.activeElement);if(j>=0){e.preventDefault();choose(j)}}
-});
 
 // ── Kartenknöpfe ──
 // Zurück zur Suche oder zur gewählten Parzelle
 const closePane=()=>{show('suche');layout();if(!desk.matches)to(mk?1:0)};
-const openPane=i=>{if(nn&&cur===KEYS[i]&&(at>0||desk.matches)){closePane();return}choose(i,true);if(nn){layout();if(!desk.matches)to(1)}};
-$('b_layers').addEventListener('click',()=>openPane(1));
-$('b_info').addEventListener('click',()=>openPane(2));
+const openPane=t=>{if(cur===t&&(at>0||desk.matches)){closePane();return}show(t);layout();if(!desk.matches)to(1)};
+$('b_layers').addEventListener('click',()=>openPane('ebenen'));
+$('b_info').addEventListener('click',()=>openPane('info'));
 $('close').addEventListener('click',closePane);
-addEventListener('keydown',e=>{if(nn&&e.key==='Escape'&&cur!=='suche')closePane()});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&cur!=='suche')closePane()});
 let tt=0;const toast=(m,ms=6000)=>{clearTimeout(tt);$('toast').textContent=m;if(m)tt=setTimeout(()=>toast(''),ms)};
 $('b_home').addEventListener('click',()=>map.flyTo(HOME,16,{duration:reduce?0:.6}));
 let me=null;
@@ -534,7 +466,7 @@ function pick(ll){
  if(mk)map.removeLayer(mk);if(ol){map.removeLayer(ol);ol=null}
  ++qn;clearTimeout(qt);res.innerHTML='';
  mk=L.circleMarker(ll,{radius:7,color:'#fff',weight:3,fillColor:'#d1242f',fillOpacity:1}).addTo(map);
- show('suche');slide(0);if(!desk.matches&&at!==1)to(1);
+ show('suche');if(!desk.matches&&at!==1)to(1);
  zone(ll,n);parcel(ll,n);
 }
 map.on('click',e=>{q.blur();q.value='';qx.style.display='none';pick(e.latlng);
@@ -605,7 +537,7 @@ async function zone(ll,n){
    '<p class="src">Massgebend sind der genehmigte Zonenplan der Gemeinde und der amtliche ÖREB-Auszug.</p><button class="retry" id="zleg" style="margin-left:4px">Zonenfarben erklären</button>';
   const jump=el=>{if(!desk.matches)to(2);if(el)$('body').scrollTop+=el.getBoundingClientRect().top-$('body').getBoundingClientRect().top-4};
   if($('zover'))$('zover').onclick=()=>jump($('zu'));
-  $('zleg').onclick=()=>{choose(1,true);if(!$('c_grund').checked)$('c_grund').click();jump($('c_grund').closest('.row'))};
+  $('zleg').onclick=()=>{show('ebenen');layout();if(!$('c_grund').checked)$('c_grund').click();jump($('c_grund').closest('.row'))};
  }catch(e){
   if(n!==pn)return;
   box.innerHTML='<h2>Zone</h2><p class="hint">Zone nicht geladen. Das heisst nicht, dass hier keine Zone gilt.<br><button class="retry">Nochmals versuchen</button></p><div></div><p class="src">Grund: '+esc(e.message)+'</p>';
@@ -650,14 +582,14 @@ async function commune(eg,n){
 }
 
 // ── Start ──
-const relayout=()=>{layout();tlayout();tset(KEYS.indexOf(cur)*tw);if(desk.matches){sheet.style.transform='';return}if(root.classList.contains('kb'))kbfit();else set(DET[at])};
+const relayout=()=>{layout();if(desk.matches){sheet.style.transform='';return}if(root.classList.contains('kb'))kbfit();else set(DET[at])};
 addEventListener('resize',relayout);
 const fit=()=>{map.invalidateSize({pan:false});relayout()};
 if(window.visualViewport)visualViewport.addEventListener('resize',fit);
 addEventListener('orientationchange',()=>setTimeout(fit,300));
 addEventListener('pageshow',()=>setTimeout(fit,50));
 desk.addEventListener('change',()=>location.reload());
-show('suche');recent();layout();tlayout();tset(0);set(DET[0]);lockBody();
+show('suche');recent();layout();set(DET[0]);lockBody();
 }
 </script>
 </body>
