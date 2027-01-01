@@ -81,7 +81,22 @@ const ZU=[[51,'Ortsbildschutzzonen','#855f49','schraff'],[52,'Schutzzonen für L
 const sqs={schraff:c=>'background:repeating-linear-gradient(135deg,'+c+' 0 2px,#fff 2px 7px)',linien:c=>'background:repeating-linear-gradient(0deg,#fff 0 5px,'+c+' 5px 7px)',
  rand:c=>'background:#fff;box-shadow:none;border:3px solid '+c,strich:c=>'background:#fff;box-shadow:none;border:3px dashed '+c};
 const sq=z=>'<span class="sq'+(z[3]===1?' d':z[2]?'':' e')+'"'+(z[2]?' style="'+(sqs[z[3]]?sqs[z[3]](z[2]):'background:'+z[2])+'"':'')+' aria-hidden="true"></span>';
-const lgRow=z=>'<div class="lgr">'+sq(z)+'<span class="n">'+z[1]+'</span><span class="k">'+z[0]+'</span></div>';
+// Linien und Punkte: Reihenfolge, Farben und Symbolformen nach der WMS-Legende.
+const ZL=[[71,'Baulinien','#ff0000','lineDash'],[79,'Weitere linienbezogene Festlegungen','#ff00ff','line']];
+const ZP=[[81,'Naturobjekte','#00e600','circle'],[82,'Kulturobjekte','#ff0000','square'],[89,'Weitere punktbezogene Festlegungen','#ff99ff','triangle']];
+const overlayLegends={ueb:ZU,lin:ZL,pkt:ZP};
+const legendSymbol=z=>{
+ const color=z[2],type=z[3];
+ const symbols={
+  lineDash:'<path d="M3 19 L9 5 L15 19 L21 5" fill="none" stroke="'+color+'" stroke-width="1.8" stroke-dasharray="4 2" stroke-linecap="round"/>',
+  line:'<path d="M3 19 L9 5 L15 19 L21 5" fill="none" stroke="'+color+'" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>',
+  circle:'<circle cx="12" cy="12" r="3.5" fill="'+color+'" stroke="#777" stroke-width=".7"/>',
+  square:'<rect x="8.5" y="8.5" width="7" height="7" fill="'+color+'" stroke="#777" stroke-width=".7"/>',
+  triangle:'<path d="M12 8 L16 15 H8 Z" fill="'+color+'" stroke="#777" stroke-width=".7"/>'
+ };
+ return symbols[type]?'<svg class="sq" style="background:#fff" viewBox="0 0 24 24" aria-hidden="true" focusable="false">'+symbols[type]+'</svg>':sq(z);
+};
+const lgRow=z=>'<div class="lgr">'+legendSymbol(z)+'<span class="n">'+z[1]+'</span><span class="k">'+z[0]+'</span></div>';
 const ZLEG='<div id="lgview" aria-live="polite"></div><details id="lgall"><summary>Alle Zonentypen</summary>'+ZT.map(g=>'<div class="lgh">'+g[0]+'</div>'+g[1].map(lgRow).join('')).join('')+'</details>';
 // Welche Zonen im Kartenausschnitt vorkommen, an den Farben eines kleinen Kartenbilds erkennen. Gelingt das nicht, bleibt die ganze Liste.
 let sn=0,scanController=null;
@@ -112,7 +127,7 @@ const sync=()=>{
   const l=$('l_'+c[0]);if(!l)return;
   l.hidden=!on(c[0]);
   if(!on(c[0])||l.firstChild)return;
-  l.innerHTML=c[0]==='grund'?ZLEG:c[0]==='ueb'?'<details><summary>Legende</summary>'+ZU.map(lgRow).join('')+'</details>':'<details><summary>Legende</summary><img alt="Legende '+c[2]+'" loading="lazy" src="'+legendUrl(c[3],c[4])+'"'+'></details>';
+  l.innerHTML=c[0]==='grund'?ZLEG:overlayLegends[c[0]]?'<details><summary>Legende</summary>'+overlayLegends[c[0]].map(lgRow).join('')+'</details>':'<details><summary>Legende</summary><img alt="Legende '+c[2]+'" loading="lazy" src="'+legendUrl(c[3],c[4])+'"'+'></details>';
   if(c[3]===GA){const img=l.querySelector('img');if(img)img.addEventListener('error',()=>{img.src=legendAlt(c[4])},{once:true})}
  });
  const ga=CAT.filter(c=>on(c[0])&&c[3]===GA&&c[0]!=='gem').map(c=>c[4]);
